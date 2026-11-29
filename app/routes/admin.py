@@ -96,11 +96,22 @@ def dashboard():
 @admin_required
 def approve_deposit(transaction_id: uuid.UUID):
     """Approve a pending deposit and credit the user's wallet."""
+    request_tx = db.session.get(Transaction, transaction_id)
+    if request_tx is None or request_tx.kind != "deposit":
+        flash("Deposit request not found.", "error")
+        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
+
     try:
-        transaction = demo_confirm_deposit(user=g.user, transaction_id=transaction_id)
+        transaction = demo_confirm_deposit(user=request_tx.user, transaction_id=transaction_id)
     except ServiceError as exc:
         flash(exc.message, "error")
     else:
+        transaction.details = {
+            **transaction.details,
+            "review": "approved",
+            "reviewed_by": f"admin:{g.user.email}",
+        }
+        db.session.commit()
         flash(
             f"Deposit {transaction.reference} (${transaction.amount_cents / 100:,.2f}) approved and credited to {transaction.user.full_name}.",
             "success",
@@ -199,8 +210,13 @@ def approve_withdrawal(transaction_id: uuid.UUID):
 @admin_required
 def reject_withdrawal(transaction_id: uuid.UUID):
     """Reject a pending withdrawal and return funds to available balance."""
+    request_tx = db.session.get(Transaction, transaction_id)
+    if request_tx is None or request_tx.kind != "withdrawal":
+        flash("Withdrawal request not found.", "error")
+        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
+
     try:
-        transaction = demo_reject_withdrawal(user=g.user, transaction_id=transaction_id)
+        transaction = demo_reject_withdrawal(user=request_tx.user, transaction_id=transaction_id)
     except ServiceError as exc:
         flash(exc.message, "error")
     else:

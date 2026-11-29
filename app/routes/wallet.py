@@ -81,7 +81,7 @@ def deposit():
                 amount_cents=form.amount.cents,
                 network=form.network.data,
                 source_address=form.source_address.data,
-                tx_hash=form.tx_hash.data or None,
+                transaction_id=form.transaction_id.data or None,
             )
         except ServiceError as exc:
             flash(exc.message, "error")

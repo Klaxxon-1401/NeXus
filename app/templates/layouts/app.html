@@ -16,15 +16,24 @@
     </div>
 
     <div class="workspace-card">
-      <div class="workspace-icon">{{ current_tenant.name[:1]|upper }}</div>
+      <div class="workspace-icon">{% if current_user.role == 'admin' %}Σ{% else %}{{ current_tenant.name[:1]|upper }}{% endif %}</div>
       <div class="workspace-copy">
-        <span>Workspace</span>
-        <strong>{{ current_tenant.name }}</strong>
+        <span>{% if current_user.role == 'admin' %}Platform{% else %}Workspace{% endif %}</span>
+        <strong>{% if current_user.role == 'admin' %}Operations{% else %}{{ current_tenant.name }}{% endif %}</strong>
       </div>
-      <span class="workspace-check" title="Tenant isolated">{{ icon("shield", 15) }}</span>
+      <span class="workspace-check" title="{% if current_user.role == 'admin' %}Administrator{% else %}Tenant isolated{% endif %}">{{ icon("shield", 15) }}</span>
     </div>
 
     <nav class="sidebar-nav" aria-label="Account">
+      {% if current_user.role == 'admin' %}
+      <span class="nav-label">Operations</span>
+      <a href="{{ url_for('admin.dashboard') }}" class="nav-item{% if active_page == 'admin' %} is-active{% endif %}" {% if active_page == 'admin' %}aria-current="page"{% endif %}>
+        {{ icon("shield", 19) }} <span>Wallet review</span>
+      </a>
+      <a href="{{ url_for('admin.users') }}" class="nav-item{% if active_page == 'admin_users' %} is-active{% endif %}" {% if active_page == 'admin_users' %}aria-current="page"{% endif %}>
+        {{ icon("users", 19) }} <span>Users</span>
+      </a>
+      {% else %}
       <span class="nav-label">Overview</span>
       <a href="{{ url_for('dashboard.index') }}" class="nav-item{% if active_page == 'dashboard' %} is-active{% endif %}" {% if active_page == 'dashboard' %}aria-current="page"{% endif %}>
         {{ icon("grid", 19) }} <span>Dashboard</span>
@@ -45,14 +54,6 @@
         {{ icon("activity", 19) }} <span>Activity</span>
       </a>
 
-      {% if current_user and current_user.role == 'admin' %}
-      <span class="nav-label">Admin</span>
-      <a href="{{ url_for('admin.dashboard') }}" class="nav-item{% if active_page == 'admin' %} is-active{% endif %}" {% if active_page == 'admin' %}aria-current="page"{% endif %}>
-        {{ icon("shield", 19) }} <span>Operations</span>
-      </a>
-      <a href="{{ url_for('admin.users') }}" class="nav-item{% if active_page == 'admin_users' %} is-active{% endif %}" {% if active_page == 'admin_users' %}aria-current="page"{% endif %}>
-        {{ icon("users", 19) }} <span>Users</span>
-      </a>
       {% endif %}
     </nav>
 
@@ -84,13 +85,15 @@
           <span class="sr-only">Open navigation</span>
           {{ icon("menu", 21) }}
         </button>
-        <span class="topbar-breadcrumb">Sigma <span>/</span> {{ active_page|capitalize if active_page else 'Account' }}</span>
+        <span class="topbar-breadcrumb">{% if current_user.role == 'admin' %}Admin{% else %}Sigma{% endif %} <span>/</span> {{ active_page|replace('_', ' ')|capitalize if active_page else 'Account' }}</span>
       </div>
       <div class="topbar-right">
         {% if demo_mode %}
           <span class="demo-pill"><span class="demo-pip"></span> Demo environment</span>
         {% endif %}
+        {% if current_user.role != 'admin' %}
         <a class="topbar-action" href="{{ url_for('wallet.index') }}">{{ icon("plus", 15) }} Add funds</a>
+        {% endif %}
       </div>
     </header>
 
