@@ -26,6 +26,13 @@ from ..utils import normalize_referral_code, safe_redirect_target
 auth_bp = Blueprint("auth", __name__)
 
 
+def _home_for_user(user: User) -> str:
+    """Return the correct landing page for the signed-in role."""
+    if user.role == "admin":
+        return url_for("admin.dashboard")
+    return url_for("dashboard.index")
+
+
 def _demo_accounts() -> list[dict]:
     if not current_app.config.get("DEMO_MODE"):
         return []
@@ -56,7 +63,7 @@ def _referrer_preview(code: str) -> User | None:
 @limiter.limit("10 per hour", methods=["POST"])
 def signup():
     if g.user is not None:
-        return redirect(url_for("dashboard.index"))
+        return redirect(_home_for_user(g.user))
 
     form = SignupForm()
     invite_param = request.args.get("ref", "")
@@ -106,7 +113,7 @@ def signup():
 @limiter.limit("10 per minute; 40 per hour", methods=["POST"])
 def login():
     if g.user is not None:
-        return redirect(url_for("dashboard.index"))
+        return redirect(_home_for_user(g.user))
 
     form = LoginForm()
     next_target = safe_redirect_target(
@@ -122,7 +129,12 @@ def login():
             start_session(user)
             record_login(user)
             flash(f"Welcome back, {user.first_name}.", "success")
-            return redirect(next_target or url_for("dashboard.index"))
+            home = _home_for_user(user)
+            # Do not send administrators back into a customer page after
+            # authentication. Preserve `next` only for admin destinations.
+            if next_target and (user.role != "admin" or next_target.startswith("/admin")):
+                home = next_target
+            return redirect(home)
 
     return render_template(
         "auth/login.html",
