@@ -2803,6 +2803,29 @@ code {
 .demo-accounts .demo-use { color: var(--gold); font-size: var(--text-xs); }
 .demo-hint { margin-top: 9px; color: var(--faint); font-size: var(--text-xs); line-height: 1.5; }
 
+.demo-box { margin-bottom: var(--space-lg); padding: 0; border: 0; background: transparent; }
+.demo-open-button { min-height: 42px; }
+.demo-open-button .demo-pip { margin-right: 2px; }
+.demo-modal {
+  width: min(520px, calc(100% - 32px));
+  max-width: 520px;
+  max-height: min(82vh, 760px);
+  padding: var(--space-xl);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--bone);
+  box-shadow: var(--shadow-soft);
+}
+.demo-modal::backdrop { background: rgba(0, 0, 0, .76); backdrop-filter: blur(5px); }
+.demo-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); }
+.demo-modal-head h2 { margin-top: 8px; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 400; }
+.demo-modal-note { margin: 8px 0 var(--space-lg); color: var(--muted); font-size: var(--text-sm); }
+.demo-modal .demo-accounts { max-height: min(52vh, 490px); overflow-y: auto; padding-right: 3px; }
+.demo-modal .demo-account { margin-top: 0; }
+.demo-modal .demo-hint { margin-bottom: 0; }
+
 .auth-divider { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: var(--text-xs); }
 .auth-divider::before,
 .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }

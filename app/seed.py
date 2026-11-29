@@ -43,6 +43,12 @@ DEMO_PEOPLE = (
     ("Noor Haddad", "noor@sigma.demo", "leo@sigma.demo", "foundation"),
     ("Elena Rossi", "elena@sigma.demo", "noor@sigma.demo", "meridian"),
     ("Sam Okafor", "sam@sigma.demo", "elena@sigma.demo", "foundation"),
+    ("Tessa Brooks", "tessa@sigma.demo", "alex@sigma.demo", "foundation"),
+    ("Malik Turner", "malik@sigma.demo", "alex@sigma.demo", "meridian"),
+    ("Hana Kim", "hana@sigma.demo", "maya@sigma.demo", "foundation"),
+    ("Ravi Patel", "ravi@sigma.demo", "maya@sigma.demo", "meridian"),
+    ("Sofia Alvarez", "sofia@sigma.demo", "priya@sigma.demo", "foundation"),
+    ("Ethan Cole", "ethan@sigma.demo", "priya@sigma.demo", "meridian"),
 )
 
 # display email, plan, amount in whole dollars, start months ago, deposit dollars
@@ -59,6 +65,12 @@ DEMO_JOINED_MONTHS_AGO = {
     "noor@sigma.demo": 6,
     "elena@sigma.demo": 5,
     "sam@sigma.demo": 4,
+    "tessa@sigma.demo": 3,
+    "malik@sigma.demo": 3,
+    "hana@sigma.demo": 2,
+    "ravi@sigma.demo": 2,
+    "sofia@sigma.demo": 1,
+    "ethan@sigma.demo": 1,
 }
 
 DEMO_POSITIONS = {
@@ -74,6 +86,12 @@ DEMO_POSITIONS = {
     "noor@sigma.demo": [("foundation", 4_000, 1, 6_000)],
     "elena@sigma.demo": [("meridian", 3_000, 0, 4_000)],
     "sam@sigma.demo": [("foundation", 1_500, 0, 2_000)],
+    "tessa@sigma.demo": [("foundation", 2_000, 0, 3_000)],
+    "malik@sigma.demo": [("meridian", 3_500, 0, 5_000)],
+    "hana@sigma.demo": [("foundation", 2_500, 0, 4_000)],
+    "ravi@sigma.demo": [("meridian", 4_000, 0, 6_000)],
+    "sofia@sigma.demo": [("foundation", 3_000, 0, 4_500)],
+    "ethan@sigma.demo": [("meridian", 5_000, 0, 7_000)],
 }
 
 
@@ -388,8 +406,9 @@ def ensure_demo_accounts() -> dict[str, list[str]]:
     exists it returns early, so accounts added to ``DEMO_PEOPLE`` by later
     releases never reach a database seeded by an older build (this is how the
     hosted admin account went missing). This routine is idempotent and safe to
-    run on every boot. It only fills gaps: balances, positions and ledger rows
-    are never touched.
+    run on every boot. It fills missing accounts and referral links; existing
+    account balances and activity are left alone. Newly added sample affiliates
+    receive one demo position so commission levels can be inspected.
 
     Returns the emails that were created and those that needed repair.
     """
@@ -407,6 +426,7 @@ def ensure_demo_accounts() -> dict[str, list[str]]:
     repaired: list[str] = []
     users: dict[str, User] = {}
 
+    newly_created: list[str] = []
     for name, email, referred_by_email, seed_role in DEMO_PEOPLE:
         user = db.session.scalar(select(User).where(User.email == email))
 
@@ -426,6 +446,7 @@ def ensure_demo_accounts() -> dict[str, list[str]]:
             user.set_password(password)
             db.session.add(user)
             db.session.flush()
+            newly_created.append(email)
             db.session.add(
                 Wallet(
                     tenant_id=tenant.id,
@@ -488,6 +509,27 @@ def ensure_demo_accounts() -> dict[str, list[str]]:
                 )
 
     db.session.commit()
+
+    # Give newly added demo affiliates a sample position so their ancestors'
+    # level rates can be checked in the normal referral and ledger screens.
+    for index, email in enumerate(newly_created, start=200):
+        user = users[email]
+        positions = DEMO_POSITIONS.get(email, [])
+        for plan_code, amount_dollars, _months_ago, deposit_dollars in positions:
+            if deposit_dollars:
+                request = request_deposit(
+                    user=user,
+                    amount_cents=deposit_dollars * 100,
+                    network="ethereum",
+                    source_address=_demo_eth_address(index),
+                )
+                demo_confirm_deposit(user=user, transaction_id=request.id)
+            create_investment(
+                user=user,
+                plan_code=plan_code,
+                amount_cents=amount_dollars * 100,
+            )
+
     return {"created": created, "repaired": repaired}
 
 

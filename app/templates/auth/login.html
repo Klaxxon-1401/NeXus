@@ -12,10 +12,20 @@
 
 {% if demo_accounts %}
 <div class="demo-box">
-  <div class="demo-box-head">
-    <span class="demo-pill"><span class="demo-pip"></span> Demo access</span>
-    <span>No signup needed</span>
+  <button class="button button-secondary demo-open-button" type="button" data-demo-open>
+    <span class="demo-pip"></span> Try a demo account {{ icon("arrow-up-right", 15) }}
+  </button>
+</div>
+
+<dialog class="demo-modal" data-demo-dialog aria-labelledby="demo-dialog-title">
+  <div class="demo-modal-head">
+    <div>
+      <span class="eyebrow"><span class="eyebrow-line"></span> Demo access</span>
+      <h2 id="demo-dialog-title">Choose an account</h2>
+    </div>
+    <button class="icon-button" type="button" data-demo-close aria-label="Close demo accounts">{{ icon("x", 18) }}</button>
   </div>
+  <p class="demo-modal-note">Pick an account to fill in its sign-in details. No signup needed.</p>
   <div class="demo-accounts">
     {% for account in demo_accounts %}
     <button
@@ -30,8 +40,8 @@
     </button>
     {% endfor %}
   </div>
-  <p class="demo-hint">One click fills the form. Demo credentials only work while <code>DEMO_MODE</code> is on.</p>
-</div>
+  <p class="demo-hint">Demo accounts are available while demo access is enabled.</p>
+</dialog>
 {% endif %}
 
 <form class="auth-form" method="post" action="{{ url_for('auth.login') }}" novalidate>
@@ -53,7 +63,7 @@
   </div>
 
   <button class="button button-primary button-full button-large auth-submit" type="submit">
-    <span>Enter workspace</span>{{ icon("arrow-up-right", 17) }}
+    <span>Sign in</span>{{ icon("arrow-up-right", 17) }}
   </button>
 </form>
 

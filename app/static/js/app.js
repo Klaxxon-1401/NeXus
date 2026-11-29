@@ -152,6 +152,23 @@
   });
 
   /* ------------------------------------------------------------- demo fill */
+  var demoDialog = $("[data-demo-dialog]");
+  var demoOpen = $("[data-demo-open]");
+  var demoClose = $("[data-demo-close]");
+  if (demoOpen && demoDialog && typeof demoDialog.showModal === "function") {
+    demoOpen.addEventListener("click", function () {
+      demoDialog.showModal();
+    });
+    if (demoClose) {
+      demoClose.addEventListener("click", function () {
+        demoDialog.close();
+      });
+    }
+    demoDialog.addEventListener("click", function (event) {
+      if (event.target === demoDialog) demoDialog.close();
+    });
+  }
+
   $$("[data-demo-email]").forEach(function (button) {
     button.addEventListener("click", function () {
       var form = document.querySelector("form.auth-form");
@@ -164,8 +181,10 @@
       email.dispatchEvent(new Event("input", { bubbles: true }));
       password.dispatchEvent(new Event("input", { bubbles: true }));
       var submit = form.querySelector('button[type="submit"]');
-      if (submit) submit.focus({ preventScroll: true });
       button.classList.add("is-used");
+      var dialog = button.closest("dialog");
+      if (dialog && dialog.open) dialog.close();
+      if (submit) submit.focus({ preventScroll: true });
     });
   });
 
