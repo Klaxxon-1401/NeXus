@@ -1,0 +1,82 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import icon %}
+
+{% block title %}Edit {{ user.full_name }} · Admin{% endblock %}
+{% block meta_description %}Edit an account's identity, access, and workspace details.{% endblock %}
+
+{% block page_css %}
+<style>
+  .user-edit-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); }
+  .user-edit-form .field { display: flex; flex-direction: column; gap: var(--space-xs); }
+  .user-edit-form .field-label { color: var(--muted); font-size: var(--text-sm); }
+  .user-edit-form .field-input,
+  .user-edit-form select { width: 100%; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--ink-2); color: var(--bone); }
+  .user-edit-form .field-error { color: var(--danger); font-size: var(--text-xs); }
+  .form-note { grid-column: 1 / -1; color: var(--muted); font-size: var(--text-sm); line-height: 1.6; }
+  .form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-md); }
+  @media (max-width: 700px) { .user-edit-form { grid-template-columns: 1fr; } .form-note, .form-actions { grid-column: 1; } }
+</style>
+{% endblock %}
+
+{% block app_content %}
+<div class="shell">
+  <div class="page-head">
+    <div class="page-head-copy">
+      <span class="eyebrow">{{ icon("users", 16) }} Admin / User account</span>
+      <h1>Edit account.</h1>
+      <p>{{ user.email }} · {{ user.tenant.name }}</p>
+    </div>
+    <div class="page-actions">
+      <a class="button button-secondary" href="{{ url_for('admin.users') }}">Back to all users</a>
+    </div>
+  </div>
+
+  <section class="panel">
+    <form method="post" class="user-edit-form" novalidate>
+      {{ form.hidden_tag() }}
+
+      <div class="field">
+        {{ form.full_name.label(class="field-label") }}
+        {{ form.full_name(class="field-input", autocomplete="name") }}
+        {% for error in form.full_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        {{ form.email.label(class="field-label") }}
+        {{ form.email(class="field-input", autocomplete="email") }}
+        {% for error in form.email.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        {{ form.role.label(class="field-label") }}
+        {{ form.role(class="field-input") }}
+        {% for error in form.role.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        {{ form.status.label(class="field-label") }}
+        {{ form.status(class="field-input") }}
+        {% for error in form.status.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        {{ form.referral_code.label(class="field-label") }}
+        {{ form.referral_code(class="field-input", autocapitalize="characters") }}
+        {% for error in form.referral_code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        {{ form.workspace_name.label(class="field-label") }}
+        {{ form.workspace_name(class="field-input") }}
+        {% for error in form.workspace_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        {{ form.new_password.label(class="field-label") }}
+        {{ form.new_password(class="field-input", autocomplete="new-password", placeholder="Leave blank to keep current password") }}
+        {% for error in form.new_password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+
+      <p class="form-note">The workspace name is shared by every member of {{ user.tenant.name }}. Wallet balances and transaction history are ledger-backed; use Wallet review to approve or reject requests instead of editing those records directly. Password changes do not expose or display the existing password.</p>
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Save changes</button>
+        <a class="button button-secondary" href="{{ url_for('admin.users') }}">Cancel</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

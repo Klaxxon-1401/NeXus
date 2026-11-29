@@ -16,7 +16,7 @@ from wtforms import (
     StringField,
     SubmitField,
 )
-from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
+from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, ValidationError
 
 from .constants import NETWORK_CHOICES, PLAN_CHOICES
 from .services.payments import validate_wallet_address
@@ -118,6 +118,43 @@ class LoginForm(FlaskForm):
         validators=[DataRequired(), Length(min=1, max=128)],
     )
     submit = SubmitField("Sign in")
+
+
+class AdminUserForm(FlaskForm):
+    """Account fields an administrator may edit without rewriting the ledger."""
+
+    full_name = StringField(
+        "Full name", filters=[_strip], validators=[DataRequired(), Length(min=2, max=80)]
+    )
+    email = StringField(
+        "Email address", filters=[_strip], validators=[DataRequired(), Email(), Length(max=255)]
+    )
+    role = SelectField(
+        "Role",
+        choices=[("investor", "Investor"), ("owner", "Workspace owner"), ("admin", "Administrator")],
+        validators=[DataRequired()],
+    )
+    status = SelectField(
+        "Account status",
+        choices=[("active", "Active"), ("suspended", "Suspended")],
+        validators=[DataRequired()],
+    )
+    referral_code = StringField(
+        "Referral code",
+        filters=[lambda value: normalize_referral_code(_strip(value))],
+        validators=[DataRequired(), Length(min=4, max=16)],
+    )
+    workspace_name = StringField(
+        "Workspace name", filters=[_strip], validators=[DataRequired(), Length(min=2, max=80)]
+    )
+    new_password = PasswordField(
+        "Set a new password",
+        validators=[Optional(), Length(min=12, max=128, message="Use 12–128 characters.")],
+    )
+
+    def validate_referral_code(self, field) -> None:
+        if not is_valid_referral_code(field.data):
+            raise ValidationError("Use 4–16 letters or numbers.")
 
 
 class DepositForm(FlaskForm):

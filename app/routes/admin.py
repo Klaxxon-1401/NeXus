@@ -7,11 +7,14 @@ from typing import TYPE_CHECKING
 
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import Transaction, User
+from ..forms import AdminUserForm
+from ..models import Transaction, User, utcnow
 from ..security import admin_required
 from ..services.errors import ServiceError
+from ..utils import normalize_email, normalize_referral_code
 from ..services.wallet import (
     demo_confirm_deposit,
     demo_approve_withdrawal,
@@ -133,9 +136,7 @@ def reject_deposit(transaction_id: uuid.UUID):
         return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
 
     transaction.status = "rejected"
-    transaction.settled_at = current_app.extensions["db"].session.execute(
-        current_app.extensions["db"].text("SELECT NOW() AT TIME ZONE 'UTC'")
-    ).scalar()
+    transaction.settled_at = utcnow()
     transaction.details = {**transaction.details, "review": "rejected", "reviewed_by": f"admin:{g.user.email}"}
 
     try:
@@ -247,7 +248,6 @@ def users():
     query = (
         select(User, Wallet.available_balance_cents, Wallet.pending_withdrawal_cents)
         .outerjoin(Wallet, (Wallet.user_id == User.id) & (Wallet.tenant_id == User.tenant_id))
-        .where(User.status == "active")
         .order_by(User.created_at.desc())
     )
 
@@ -263,5 +263,70 @@ def users():
         per_page=per_page,
         total=total,
         total_pages=(total + per_page - 1) // per_page,
+        active_page="admin_users",
+    )
+
+
+@admin_bp.route("/users/<uuid:user_id>/edit", methods=["GET", "POST"])
+@admin_required
+def edit_user(user_id: uuid.UUID):
+    """Edit identity/access fields while preserving the transaction ledger."""
+    user = db.session.get(User, user_id)
+    if user is None:
+        flash("User not found.", "error")
+        return redirect(url_for("admin.users"))
+
+    form = AdminUserForm(obj=user)
+    if request.method == "GET":
+        form.workspace_name.data = user.tenant.name
+
+    if form.validate_on_submit():
+        email = normalize_email(form.email.data)
+        referral_code = normalize_referral_code(form.referral_code.data)
+        email_taken = db.session.scalar(
+            select(User.id).where(User.email == email, User.id != user.id)
+        )
+        code_taken = db.session.scalar(
+            select(User.id).where(User.referral_code == referral_code, User.id != user.id)
+        )
+
+        if email_taken:
+            form.email.errors.append("That email address is already in use.")
+        if code_taken:
+            form.referral_code.errors.append("That referral code is already in use.")
+
+        active_admins = db.session.scalar(
+            select(func.count(User.id)).where(User.role == "admin", User.status == "active")
+        ) or 0
+        removes_active_admin = (
+            user.role == "admin"
+            and user.status == "active"
+            and (form.role.data != "admin" or form.status.data != "active")
+        )
+        if removes_active_admin and active_admins <= 1:
+            form.role.errors.append("Keep at least one active administrator on the platform.")
+
+        if not form.email.errors and not form.referral_code.errors and not form.role.errors:
+            user.full_name = form.full_name.data
+            user.email = email
+            user.role = form.role.data
+            user.status = form.status.data
+            user.referral_code = referral_code
+            user.tenant.name = form.workspace_name.data
+            if form.new_password.data:
+                user.set_password(form.new_password.data)
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash("The account could not be saved because one of its unique fields is already in use.", "error")
+            else:
+                flash(f"Updated account details for {user.full_name}.", "success")
+                return redirect(url_for("admin.users"))
+
+    return render_template(
+        "admin/user_edit.html",
+        form=form,
+        user=user,
         active_page="admin_users",
     )

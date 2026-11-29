@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, time, timedelta, timezone
 
 from flask import current_app
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .extensions import db
 from .models import (
@@ -247,9 +247,10 @@ def _unique_referral_code() -> str:
     raise RuntimeError("Could not allocate a unique demo referral code.")
 
 
+DEMO_SAMPLE_COUNT = 3
 DEMO_SAMPLE_KEYS = {
-    "deposit": "demo-sample:v1:deposit",
-    "withdrawal": "demo-sample:v1:withdrawal",
+    kind: [f"demo-sample:v2:{kind}:{slot}" for slot in range(1, DEMO_SAMPLE_COUNT + 1)]
+    for kind in ("deposit", "withdrawal")
 }
 
 
@@ -270,7 +271,7 @@ def _create_demo_deposit(user: User, *, idempotency_key: str) -> Transaction:
         amount_cents=2_500_00,
         network="ethereum",
         source_address=_demo_eth_address(120),
-        transaction_id="TX-DEMO-8F3A21",
+        transaction_id=f"TX-DEMO-{idempotency_key.split(':')[-1].upper()}",
     )
     transaction.idempotency_key = idempotency_key
     transaction.details = {**transaction.details, "demo_sample": True}
@@ -292,13 +293,14 @@ def _create_demo_withdrawal(user: User, *, idempotency_key: str) -> Transaction:
 
 
 def ensure_demo_operations() -> dict[str, list[str]]:
-    """Guarantee the Operations queue has sample requests to review.
+    """Keep up to three clearly marked samples in each Operations queue.
 
     ``seed_demo`` only writes the sample pending deposit/withdrawal on a fresh
     database, so a hosted database seeded by an older build shows an empty
-    Operations page. The samples carry a fixed idempotency key: they are
-    created once and are never recreated after an admin approves or rejects
-    them. Existing pending requests are respected, not duplicated.
+    Operations page. The samples carry stable idempotency keys and are added
+    only when the pending queue has fewer than three requests. Processed
+    samples are never recreated, and existing customer requests count toward
+    the visible queue size.
     """
     if not current_app.config.get("DEMO_MODE"):
         raise RuntimeError("Refusing to seed demo operations outside DEMO_MODE.")
@@ -310,6 +312,7 @@ def ensure_demo_operations() -> dict[str, list[str]]:
     user = _demo_operations_user(tenant)
     if user is None:
         return {"created": []}
+    operations_tenant_id = user.tenant_id
 
     created: list[str] = []
 
@@ -317,31 +320,33 @@ def ensure_demo_operations() -> dict[str, list[str]]:
         ("deposit", _create_demo_deposit),
         ("withdrawal", _create_demo_withdrawal),
     ):
-        marker = DEMO_SAMPLE_KEYS[kind]
-        exists = db.session.scalar(
-            select(Transaction.id).where(
-                Transaction.tenant_id == tenant.id,
-                Transaction.idempotency_key == marker,
+        for marker in DEMO_SAMPLE_KEYS[kind]:
+            exists = db.session.scalar(
+                select(Transaction.id).where(
+                    Transaction.tenant_id == operations_tenant_id,
+                    Transaction.idempotency_key == marker,
+                )
             )
-        )
-        if exists is not None:
-            continue
-        pending = db.session.scalar(
-            select(Transaction.id).where(
-                Transaction.tenant_id == tenant.id,
-                Transaction.kind == kind,
-                Transaction.status == "pending",
-            )
-        )
-        if pending is not None:
-            continue
-        try:
-            transaction = create(user, idempotency_key=marker)
-        except ServiceError:
-            # e.g. the wallet cannot cover another reserved withdrawal
-            db.session.rollback()
-            continue
-        created.append(transaction.reference)
+            if exists is not None:
+                continue
+
+            pending_count = db.session.scalar(
+                select(func.count(Transaction.id)).where(
+                    Transaction.tenant_id == operations_tenant_id,
+                    Transaction.kind == kind,
+                    Transaction.status == "pending",
+                )
+            ) or 0
+            if pending_count >= DEMO_SAMPLE_COUNT:
+                break
+
+            try:
+                transaction = create(user, idempotency_key=marker)
+            except ServiceError:
+                # e.g. the wallet cannot cover another reserved withdrawal
+                db.session.rollback()
+                break
+            created.append(transaction.reference)
 
     return {"created": created}
 
