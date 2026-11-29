@@ -4,22 +4,8 @@
 {% block title %}Edit {{ user.full_name }} · Admin{% endblock %}
 {% block meta_description %}Edit an account's identity, access, and workspace details.{% endblock %}
 
-{% block page_css %}
-<style>
-  .user-edit-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); }
-  .user-edit-form .field { display: flex; flex-direction: column; gap: var(--space-xs); }
-  .user-edit-form .field-label { color: var(--muted); font-size: var(--text-sm); }
-  .user-edit-form .field-input,
-  .user-edit-form select { width: 100%; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--ink-2); color: var(--bone); }
-  .user-edit-form .field-error { color: var(--danger); font-size: var(--text-xs); }
-  .form-note { grid-column: 1 / -1; color: var(--muted); font-size: var(--text-sm); line-height: 1.6; }
-  .form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-md); }
-  @media (max-width: 700px) { .user-edit-form { grid-template-columns: 1fr; } .form-note, .form-actions { grid-column: 1; } }
-</style>
-{% endblock %}
-
 {% block app_content %}
-<div class="shell">
+<div class="shell admin-shell">
   <div class="page-head">
     <div class="page-head-copy">
       <span class="eyebrow">{{ icon("users", 16) }} Admin / User account</span>
