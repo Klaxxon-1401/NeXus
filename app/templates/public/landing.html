@@ -2,7 +2,7 @@
 {% from "components/ui.html" import icon %}
 
 {% block title %}Sigma Investments — A clearer signal for structured capital{% endblock %}
-{% block meta_description %}Explore Sigma’s brokerage workflow demo, including a position ledger, distribution calendar and referral network.{% endblock %}
+{% block meta_description %}Explore the Sigma demo for tracking positions, payment dates, balances and invites.{% endblock %}
 
 {% block content %}
 <section class="hero">
@@ -11,16 +11,16 @@
     <div class="hero-copy">
       <span class="eyebrow reveal"><span class="eyebrow-line"></span> Private beta · Series 01</span>
       <h1 class="hero-title reveal" data-reveal-delay="1">Capital with a<br><em>clearer signal.</em></h1>
-      <p class="hero-lede reveal" data-reveal-delay="2">A considered workspace for positions, a cash ledger, distribution schedules and a five-level referral network. Explore the full workflow in the demo environment.</p>
+      <p class="hero-lede reveal" data-reveal-delay="2">Track positions, payments and invites in one place. Take a look around.</p>
       <div class="hero-actions reveal" data-reveal-delay="3">
         <a class="button button-primary button-large" href="{{ url_for('auth.signup') }}">Open your workspace {{ icon("arrow-up-right", 17) }}</a>
-        <a class="text-link hero-demo-link" href="{{ url_for('auth.login') }}">Enter the demo {{ icon("arrow-right", 16) }}</a>
+        <a class="text-link hero-demo-link" href="{{ url_for('auth.login') }}">Sign in {{ icon("arrow-right", 16) }}</a>
       </div>
       <div class="hero-proof reveal" data-reveal-delay="4">
         <div class="proof-avatars" aria-hidden="true">
           <span>AM</span><span>MC</span><span>PS</span><span class="proof-more">+5</span>
         </div>
-        <p><strong>Built to be inspected.</strong><br>Workspace-scoped records, integer cents and an audit trail.</p>
+        <p><strong>Easy to follow.</strong><br>Clear balances, separate accounts and a full activity record.</p>
       </div>
     </div>
   </div>
@@ -29,12 +29,12 @@
 <section class="cta-section" id="demo-notes">
   <div class="shell cta-shell">
     <div class="cta-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
-    <span class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Brokerage workflow demo</span>
-    <h2>See the whole picture.<br><em>Then inspect it.</em></h2>
-    <p>Open a workspace to review the position book, distribution calendar, cash ledger and referral levels in one place. Balances, rates and credits are illustrative; the site does not execute trades or move money.</p>
+    <span class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Demo account</span>
+    <h2>Your account,<br><em>all in one place.</em></h2>
+    <p>Check positions, scheduled payments, your balance and your invite network. All figures are examples. This site does not trade or move money.</p>
     <div class="cta-actions">
       <a class="button button-dark button-large" href="{{ url_for('auth.signup') }}">Create a workspace {{ icon("arrow-up-right", 17) }}</a>
-      <a class="button button-ghost-dark button-large" href="{{ url_for('auth.login') }}">Sign in to the demo</a>
+      <a class="button button-ghost-dark button-large" href="{{ url_for('auth.login') }}">Sign in</a>
     </div>
   </div>
 </section>

@@ -7,9 +7,9 @@
 {% block app_content %}
 <div class="page-head">
   <div class="page-head-copy">
-    <span class="eyebrow"><span class="eyebrow-line"></span> Cash ledger / USD</span>
-    <h1>Move funds,<br><em>without the fog.</em></h1>
-    <p>Requests are recorded the moment they are created. Deposits stay pending until verified; withdrawals reserve cash immediately.</p>
+    <span class="eyebrow"><span class="eyebrow-line"></span> Wallet / USD</span>
+    <h1>Your balance,<br><em>made clear.</em></h1>
+    <p>Ask to add or withdraw funds. An admin checks transfers outside this site before updating your demo balance.</p>
   </div>
   <div class="page-actions">
     <a class="button button-secondary" href="#deposit">{{ icon("download", 16) }} Deposit</a>
@@ -45,18 +45,18 @@
     <section class="panel" id="deposit">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">Inbound</span>
+          <span class="panel-eyebrow">Add funds</span>
           <h2>Deposit funds</h2>
         </div>
         <span class="chip">{{ icon("download", 13) }} Pending verification</span>
       </div>
 
       <div class="flow-note">
-        <span class="flow-step"><i>01</i> Submit deposit order</span>
+        <span class="flow-step"><i>01</i> Send a request</span>
         <span class="flow-line" aria-hidden="true"></span>
-        <span class="flow-step"><i>02</i> Send funds externally</span>
+        <span class="flow-step"><i>02</i> Send funds outside the site</span>
         <span class="flow-line" aria-hidden="true"></span>
-        <span class="flow-step"><i>03</i> Operations verifies settlement</span>
+        <span class="flow-step"><i>03</i> Admin checks the transfer</span>
       </div>
 
       <form class="auth-form deposit-form" method="post" action="{{ url_for('wallet.deposit') }}" novalidate>
@@ -78,7 +78,7 @@
           {{ field(deposit_form.network, label="Network") }}
         </div>
 
-        {{ field(deposit_form.source_address, label="Sending wallet address", placeholder="0x…", autocomplete="off", hint="The address you will send from. Format-checked only in this prototype.") }}
+        {{ field(deposit_form.source_address, label="Your sending address", placeholder="0x…", autocomplete="off", hint="Enter the address you would send from. No funds move through this demo.") }}
 
         <details class="address-disclosure">
           <summary>{{ icon("info", 14) }} Platform addresses by network</summary>
@@ -92,7 +92,7 @@
           </div>
         </details>
 
-        {{ field(deposit_form.transaction_id, label="Transaction ID (optional)", placeholder="e.g. TX-1234567890", autocomplete="off", hint="If supplied, displayed in pending requests and admin panel.") }}
+        {{ field(deposit_form.transaction_id, label="Transaction ID (optional)", placeholder="e.g. TX-1234567890", autocomplete="off", hint="This helps the admin review your request.") }}
 
         <button class="button button-primary button-full" type="submit">{{ icon("download", 15) }} Create deposit request</button>
       </form>
@@ -101,7 +101,7 @@
     <section class="panel" id="withdraw">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">Outbound</span>
+          <span class="panel-eyebrow">Take funds out</span>
           <h2>Request a withdrawal</h2>
         </div>
         <span class="chip chip-muted">{{ icon("lock", 13) }} Funds reserved on submit</span>
@@ -123,7 +123,7 @@
           {{ field(withdrawal_form.network, label="Network") }}
         </div>
 
-        {{ field(withdrawal_form.destination_address, label="Destination wallet address", placeholder="0x…", autocomplete="off", hint="Double-check this address. A real provider would confirm ownership before payout.") }}
+        {{ field(withdrawal_form.destination_address, label="Where to send it", placeholder="0x…", autocomplete="off", hint="Double-check this address. The admin will review the request.") }}
 
         {{ field(withdrawal_form.acknowledge) }}
 
@@ -135,7 +135,7 @@
     <section class="panel" id="pending">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">In review</span>
+          <span class="panel-eyebrow">Waiting for review</span>
           <h2>Pending requests</h2>
         </div>
         <span class="panel-count">{{ (pending_deposits|length) + (pending_withdrawals|length) }}</span>
@@ -156,7 +156,7 @@
             </div>
           </div>
           <div class="request-actions">
-            <span class="status-badge status-pending"><span></span>Awaiting Operations review</span>
+            <span class="status-badge status-pending"><span></span>Waiting for admin review</span>
           </div>
         </article>
         {% endfor %}
@@ -172,12 +172,12 @@
             </div>
           </div>
           <div class="request-actions">
-            <span class="status-badge status-pending"><span></span>Funds reserved · awaiting Operations review</span>
+            <span class="status-badge status-pending"><span></span>Balance held · waiting for review</span>
           </div>
         </article>
         {% endfor %}
       </div>
-      <p class="panel-note">{{ icon("info", 14) }} Operations verifies deposits and withdrawals outside this site. A confirmed deposit is credited to your available balance; a withdrawal is marked complete only after Operations sends it. Rejected withdrawals return to your balance.</p>
+      <p class="panel-note">{{ icon("info", 14) }} An admin checks transfers outside this site. Confirmed deposits are added to your demo balance. Withdrawals are marked complete after they’re sent; rejected requests return the held amount.</p>
     </section>
     {% endif %}
   </div>
@@ -204,13 +204,13 @@
 
     <section class="rail-note">
       <span>{{ icon("shield", 16) }}</span>
-      <p>Wallet balances are tenant-scoped and stored in integer cents. Operations confirms external transfers and records each result here.</p>
+      <p>Your balance and requests are saved here. An admin records the result after checking each transfer.</p>
     </section>
 
     <section class="panel">
       <div class="panel-head panel-head-tight">
         <div>
-          <span class="panel-eyebrow">Reference</span>
+          <span class="panel-eyebrow">Info</span>
           <h2>Limits</h2>
         </div>
       </div>

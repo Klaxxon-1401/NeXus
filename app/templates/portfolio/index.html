@@ -7,8 +7,8 @@
 <div class="page-head">
   <div class="page-head-copy">
     <span class="eyebrow"><span class="eyebrow-line"></span> Positions / {{ summary.active_count }} active</span>
-    <h1>Your portfolio,<br><em>in full view.</em></h1>
-    <p>Review positions, inspect the distribution calendar and post an illustrative cycle to the demo ledger.</p>
+    <h1>Your positions,<br><em>all in one place.</em></h1>
+    <p>See your positions and upcoming payment estimates. You can also add a demo position.</p>
   </div>
   <div class="page-actions">
     <a class="button button-secondary" href="{{ url_for('activity.index') }}">{{ icon("activity", 16) }} Activity</a>
@@ -18,22 +18,22 @@
 
 <div class="mini-stat-grid">
   <div class="mini-stat">
-    <span>Active principal</span>
+    <span>In positions</span>
     <strong>{{ summary.active_principal_cents|money }}</strong>
     <small>{{ summary.active_count }} active position{{ "s" if summary.active_count != 1 }}</small>
   </div>
   <div class="mini-stat">
-    <span>Lifetime returns</span>
+    <span>Total demo credits</span>
     <strong>{{ summary.returns_earned_cents|money }}</strong>
-    <small class="positive-text">Credited to wallet</small>
+    <small class="positive-text">Added to demo balance</small>
   </div>
   <div class="mini-stat">
-    <span>Monthly distribution estimate</span>
+    <span>Monthly estimate</span>
     <strong>{{ summary.monthly_income_cents|money }}</strong>
-    <small>Scheduled, illustrative</small>
+    <small>Demo estimate</small>
   </div>
   <div class="mini-stat">
-    <span>Affiliate credits</span>
+    <span>Invite credits</span>
     <strong>{{ referral_earnings_cents|money }}</strong>
     <small>Across up to five levels</small>
   </div>
@@ -44,8 +44,8 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">Position ledger</span>
-          <h2>Investments</h2>
+          <span class="panel-eyebrow">Your positions</span>
+          <h2>Position history</h2>
         </div>
         <span class="panel-count">{{ summary.investments|length }}</span>
       </div>
@@ -59,30 +59,30 @@
               <span class="position-mark position-mark-gold">Σ</span>
               <div>
                 <h3>Position</h3>
-                <span class="position-ref">Position {{ investment.id|string|upper|truncate(8, true, "") }} · {{ investment.term_months }} month term</span>
+              <span class="position-ref">ID {{ investment.id|string|upper|truncate(8, true, "") }} · {{ investment.term_months }} months</span>
               </div>
             </div>
             <span class="status-badge status-{{ 'active' if investment.status == 'active' else 'matured' }}"><span></span>{{ investment.status|capitalize }}</span>
           </div>
 
           <div class="position-metrics">
-            <div><span>Principal</span><strong>{{ investment.principal_cents|money }}</strong></div>
-            <div><span>Illustrative rate</span><strong>{{ investment.monthly_rate_percent }}</strong></div>
+            <div><span>Position amount</span><strong>{{ investment.principal_cents|money }}</strong></div>
+            <div><span>Demo rate</span><strong>{{ investment.monthly_rate_percent }}</strong></div>
             <div><span>Monthly distribution</span><strong class="positive-text">+{{ investment.monthly_return_cents|money }}</strong></div>
-            <div><span>Matures</span><strong>{{ investment.matures_on|date("%b %Y") }}</strong></div>
+            <div><span>Ends</span><strong>{{ investment.matures_on|date("%b %Y") }}</strong></div>
           </div>
 
           <div class="position-progress">
             <div class="position-progress-head">
-              <span>{{ investment.months_credited }} of {{ investment.term_months }} cycles settled</span>
+              <span>{{ investment.months_credited }} of {{ investment.term_months }} payments added</span>
               <span>{{ ((investment.months_credited / investment.term_months) * 100)|round|int }}%</span>
             </div>
-            <progress max="{{ investment.term_months }}" value="{{ investment.months_credited }}">Settled cycles</progress>
+            <progress max="{{ investment.term_months }}" value="{{ investment.months_credited }}">Payments added</progress>
           </div>
 
           {% if investment.status == "active" %}
           <div class="position-schedule">
-            <div class="position-schedule-head"><span>Next distributions</span><span>Demo schedule · {{ investment.monthly_rate_percent }}</span></div>
+            <div class="position-schedule-head"><span>Upcoming payments</span><span>Demo rate · {{ investment.monthly_rate_percent }}</span></div>
             {% for item in schedules[investment.id] %}
               <div class="position-schedule-row">
                 <span class="schedule-dot"></span>
@@ -91,23 +91,23 @@
                 <strong>+{{ item.amount_cents|money }}</strong>
               </div>
             {% else %}
-              <p class="muted-copy">No future cycles available.</p>
+              <p class="muted-copy">No more payments scheduled.</p>
             {% endfor %}
           </div>
 
           {% if demo_mode %}
           <div class="demo-action-row">
-            <div><span class="demo-pip"></span><p><strong>Demo control</strong><br>Credit the next scheduled month early to inspect the ledger.</p></div>
+            <div><span class="demo-pip"></span><p><strong>Demo control</strong><br>Add the next scheduled amount now to see how it appears in your history.</p></div>
             <form method="post" action="{{ url_for('portfolio.simulate_return', investment_id=investment.id) }}" data-confirm="Post the next illustrative distribution to this demo ledger? No live trade or payment will occur.">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="button button-small button-demo" type="submit">{{ icon("refresh", 14) }} Post demo distribution</button>
+              <button class="button button-small button-demo" type="submit">{{ icon("refresh", 14) }} Add demo payment</button>
             </form>
           </div>
           {% endif %}
           {% else %}
           <div class="position-complete">
             <span>{{ icon("check", 16) }}</span>
-            <p>All {{ investment.term_months }} cycles settled. Lifetime credited on this position: <strong>{{ (investment.monthly_return_cents * investment.months_credited)|money }}</strong>.</p>
+            <p>All {{ investment.term_months }} payments are posted. Total demo credits: <strong>{{ (investment.monthly_return_cents * investment.months_credited)|money }}</strong>.</p>
           </div>
           {% endif %}
         </article>
@@ -124,20 +124,20 @@
       <div class="panel-head panel-head-tight">
         <div>
           <span class="panel-eyebrow">New position</span>
-          <h2>Allocation ticket</h2>
+          <h2>Position details</h2>
         </div>
         <span class="kpi-icon">{{ icon("layers", 17) }}</span>
       </div>
       <div class="ticket-balance">
-        <span>Available to allocate</span>
+          <span>Available balance</span>
         <strong>{{ totals.available_cents|money }}</strong>
       </div>
       <form method="post" action="{{ url_for('portfolio.invest') }}" class="auth-form ticket-form" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="position-profile-note">
-          <span class="panel-eyebrow">Standard demo profile</span>
-          <strong>12 monthly cycles · 1.25% illustrative rate</strong>
-          <small>One position profile is available in this workflow demo.</small>
+          <span class="panel-eyebrow">Demo terms</span>
+          <strong>12 months · 1.25% sample rate</strong>
+          <small>This is the only demo position type.</small>
         </div>
         <div class="amount-field">
           <label class="field-label" for="{{ form.amount.id }}">Amount (USD)</label>
@@ -157,15 +157,15 @@
         <button class="button button-primary button-full" type="submit">{{ icon("plus", 15) }} Open position</button>
       </form>
       {% if totals.available_cents == 0 %}
-      <p class="ticket-note">{{ icon("info", 14) }} Your cash ledger is empty. <a href="{{ url_for('wallet.index') }}">Add demo cash</a> before opening a position.</p>
+      <p class="ticket-note">{{ icon("info", 14) }} Your balance is empty. <a href="{{ url_for('wallet.index') }}">Add demo funds</a> before opening a position.</p>
       {% else %}
-      <p class="ticket-note">{{ icon("info", 14) }} The five-level referral workflow records illustrative credits in this demo ledger.</p>
+          <p class="ticket-note">{{ icon("info", 14) }} Opening a demo position can add invite credits to your demo balance.</p>
       {% endif %}
     </section>
 
     <section class="rail-note">
       <span>{{ icon("info", 16) }}</span>
-      <p>Displayed rates are illustrative and are not linked to securities or live market performance. <a href="{{ url_for('public.landing') }}#demo-notes">Review the demo terms</a>.</p>
+      <p>Rates and payments are examples, not real market returns. <a href="{{ url_for('public.landing') }}#demo-notes">About this demo</a>.</p>
     </section>
   </aside>
 </div>

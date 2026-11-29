@@ -57,7 +57,7 @@
         {% for error in form.new_password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
       </div>
 
-      <p class="form-note">The workspace name is shared by every member of {{ user.tenant.name }}. Wallet balances and transaction history are ledger-backed; use Wallet review to approve or reject requests instead of editing those records directly. Password changes do not expose or display the existing password.</p>
+      <p class="form-note">Everyone in {{ user.tenant.name }} shares this workspace name. Use Wallet review to handle deposit and withdrawal requests. Changing the password does not show the current one.</p>
       <div class="form-actions">
         <button class="button button-primary" type="submit">Save changes</button>
         <a class="button button-secondary" href="{{ url_for('admin.users') }}">Cancel</a>

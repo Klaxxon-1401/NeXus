@@ -9,7 +9,7 @@
   <div class="page-head-copy">
     <span class="eyebrow"><span class="eyebrow-line"></span> {{ current_tenant.name }} / overview</span>
     <h1>Welcome back,<br><em>{{ current_user.first_name }}.</em></h1>
-    <p>Here is how your positions, payouts and network are moving this cycle.</p>
+    <p>Here’s what’s happening with your positions, payments and invites.</p>
   </div>
   <div class="page-actions">
     <a class="button button-secondary" href="{{ url_for('wallet.index') }}">{{ icon("wallet", 16) }} Manage wallet</a>
@@ -20,17 +20,17 @@
 {% if totals.pending_cents or pending_requests %}
 <div class="inline-notice">
   <span class="inline-notice-icon">{{ icon("clock", 17) }}</span>
-  <p><strong>{{ pending_requests }} request{{ "s" if pending_requests != 1 }} awaiting action.</strong> Deposits stay pending until confirmed; withdrawals hold funds until reviewed.</p>
+  <p><strong>{{ pending_requests }} request{{ "s" if pending_requests != 1 }} need review.</strong> Deposits wait for confirmation. Withdrawal amounts stay on hold until reviewed.</p>
   <a href="{{ url_for('wallet.index') }}#pending">Review requests {{ icon("arrow-right", 14) }}</a>
 </div>
 {% endif %}
 
 <div class="kpi-grid">
   <article class="kpi-card kpi-card-lead">
-    <div class="kpi-head"><span>Total book value</span><span class="kpi-icon">{{ icon("chart", 18) }}</span></div>
+    <div class="kpi-head"><span>Account total</span><span class="kpi-icon">{{ icon("chart", 18) }}</span></div>
     <strong class="kpi-value">{{ total_portfolio_value|money }}</strong>
     <div class="kpi-foot">
-      <span><i class="status-dot"></i> Available + active principal</span>
+      <span><i class="status-dot"></i> Balance + active positions</span>
       <span class="kpi-caption">{{ summary.active_count }} active</span>
     </div>
     <div class="kpi-signal" aria-hidden="true">
@@ -39,21 +39,21 @@
   </article>
 
   <article class="kpi-card">
-    <div class="kpi-head"><span>Active principal</span><span class="kpi-icon">{{ icon("layers", 18) }}</span></div>
+    <div class="kpi-head"><span>Position balance</span><span class="kpi-icon">{{ icon("layers", 18) }}</span></div>
     <strong class="kpi-value">{{ summary.active_principal_cents|money }}</strong>
     <div class="kpi-foot">
-      <span>{{ "%.1f"|format((summary.active_principal_cents / total_portfolio_value * 100) if total_portfolio_value else 0) }}% deployed</span>
+      <span>{{ "%.1f"|format((summary.active_principal_cents / total_portfolio_value * 100) if total_portfolio_value else 0) }}% of account total</span>
       <span class="kpi-caption">{{ summary.active_count }} positions</span>
     </div>
     <progress class="kpi-progress" max="100" value="{{ (summary.active_principal_cents / total_portfolio_value * 100) if total_portfolio_value else 0 }}">Deployed capital</progress>
   </article>
 
   <article class="kpi-card">
-    <div class="kpi-head"><span>Monthly distribution</span><span class="kpi-icon">{{ icon("trend", 18) }}</span></div>
+    <div class="kpi-head"><span>Monthly estimate</span><span class="kpi-icon">{{ icon("trend", 18) }}</span></div>
     <strong class="kpi-value">{{ summary.monthly_income_cents|money }}</strong>
     <div class="kpi-foot">
       <span>Latest cycle {{ next_month_income|money }}</span>
-      <span class="kpi-caption">Illustrative</span>
+      <span class="kpi-caption">Example</span>
     </div>
     <div class="kpi-mini-rows">
       <span>Next cycle</span><b>{{ summary.next_installments[0].due_on|date("%b %d") if summary.next_installments else "—" }}</b>
@@ -61,11 +61,11 @@
   </article>
 
   <article class="kpi-card kpi-card-accent">
-    <div class="kpi-head"><span>Affiliate credits</span><span class="kpi-icon">{{ icon("users", 18) }}</span></div>
+    <div class="kpi-head"><span>Credits from invites</span><span class="kpi-icon">{{ icon("users", 18) }}</span></div>
     <strong class="kpi-value">{{ referral.total_earned_cents|money }}</strong>
     <div class="kpi-foot">
-      <span>{{ referral.downline_count }} affiliate{{ "s" if referral.downline_count != 1 }} tracked</span>
-      <a class="kpi-link" href="{{ url_for('referrals.index') }}">View levels {{ icon("arrow-up-right", 13) }}</a>
+      <span>{{ referral.downline_count }} people in your invite network</span>
+      <a class="kpi-link" href="{{ url_for('referrals.index') }}">View network {{ icon("arrow-up-right", 13) }}</a>
     </div>
     <div class="kpi-levels" aria-hidden="true">
       {% for level in referral.by_level %}
@@ -78,17 +78,17 @@
 <section class="dashboard-distribution" aria-label="Illustrative distribution schedule from demo positions">
   <div class="distribution-card">
     <header class="distribution-card-head">
-      <span class="eyebrow eyebrow-light"><span></span> Distribution overview</span>
+      <span class="eyebrow eyebrow-light"><span></span> Payment schedule</span>
       <span class="distribution-network">USD <i>·</i> demo ledger</span>
     </header>
 
     <div class="distribution-summary">
       <div class="distribution-principal">
-        <span class="micro-label">Active principal</span>
+        <span class="micro-label">In positions</span>
         <strong>{{ summary.active_principal_cents|money }}</strong>
       </div>
       <div class="distribution-monthly">
-        <span class="micro-label">Projected per month</span>
+        <span class="micro-label">Monthly estimate</span>
         <strong>{{ summary.monthly_income_cents|money }}</strong>
       </div>
     </div>
@@ -96,7 +96,7 @@
     <p class="distribution-equation">
       <span>{{ summary.active_count }} active position{{ "s" if summary.active_count != 1 }}</span>
       <i>·</i>
-      <strong>Illustrative schedule</strong>
+      <strong>Example only</strong>
     </p>
 
     <div class="distribution-schedule" aria-label="Next scheduled distribution cycles">
@@ -116,8 +116,8 @@
     </div>
 
     <footer class="distribution-card-foot">
-      <p>Projected cycles reflect this demo ledger’s active positions. They are not live market returns or real payments.</p>
-      <div class="distribution-term"><span>Position book</span><strong>{{ summary.active_count }} active</strong></div>
+      <p>These estimates use your demo positions. They aren’t real market returns or payments.</p>
+      <div class="distribution-term"><span>Positions</span><strong>{{ summary.active_count }} active</strong></div>
     </footer>
   </div>
 </section>
@@ -127,8 +127,8 @@
     <section class="panel chart-panel">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">Distribution outlook</span>
-          <h2>Next 12 monthly cycles</h2>
+          <span class="panel-eyebrow">Payment schedule</span>
+          <h2>Next 12 months</h2>
         </div>
         <div class="chart-head-right">
           <span class="chart-total">{{ summary.monthly_income_cents|money }}<small>/ month</small></span>
@@ -172,7 +172,7 @@
         </div>
       </div>
       <div class="chart-footer">
-        <span>{{ icon("info", 14) }} Illustrative schedule based on active demo positions; not a live return.</span>
+        <span>{{ icon("info", 14) }} Example schedule based on your demo positions. No real payments are made.</span>
         <span>{{ summary.active_count }} active position{{ "s" if summary.active_count != 1 }}</span>
       </div>
     </section>
@@ -181,7 +181,7 @@
       <div class="panel-head">
         <div>
           <span class="panel-eyebrow">Calendar</span>
-          <h2>Upcoming distributions</h2>
+          <h2>Upcoming payments</h2>
         </div>
         <a class="text-link" href="{{ url_for('portfolio.index') }}">All positions {{ icon("arrow-right", 14) }}</a>
       </div>
@@ -207,7 +207,7 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">Ledger</span>
+        <span class="panel-eyebrow">History</span>
           <h2>Recent activity</h2>
         </div>
         <a class="text-link" href="{{ url_for('activity.index') }}">Full activity {{ icon("arrow-right", 14) }}</a>
@@ -219,7 +219,7 @@
         {% endfor %}
       </div>
       {% else %}
-        {{ empty_state("Your ledger is quiet", "Deposits, investments, returns and referral payouts will appear here.", "Fund wallet", url_for('wallet.index'), "activity") }}
+        {{ empty_state("No activity yet", "Your requests and demo credits will show up here.", "Open wallet", url_for('wallet.index'), "activity") }}
       {% endif %}
     </section>
   </div>
@@ -229,7 +229,7 @@
       <div class="panel-head">
         <div>
           <span class="panel-eyebrow">Wallet</span>
-          <h2>Available capital</h2>
+          <h2>Available balance</h2>
         </div>
         <span class="kpi-icon">{{ icon("wallet", 17) }}</span>
       </div>
@@ -241,14 +241,14 @@
         <a class="button button-primary button-small" href="{{ url_for('wallet.index') }}">Add funds</a>
         <a class="button button-secondary button-small" href="{{ url_for('wallet.index') }}#withdraw">Withdraw</a>
       </div>
-      <p class="capital-note">{{ icon("shield", 13) }} Demo cash ledger · workspace-scoped</p>
+      <p class="capital-note">{{ icon("shield", 13) }} Demo balance · private to your account</p>
     </section>
 
     <section class="panel">
       <div class="panel-head panel-head-tight">
         <div>
-          <span class="panel-eyebrow">Position book</span>
-          <h2>Active allocation</h2>
+          <span class="panel-eyebrow">Positions</span>
+          <h2>Position balance</h2>
         </div>
         <span class="panel-count">{{ summary.active_count }}</span>
       </div>
@@ -261,7 +261,7 @@
             <strong>{{ allocation.percent }}%</strong>
           </div>
           <progress class="allocation-progress allocation-{{ allocation.code }}" max="100" value="{{ allocation.percent }}">{{ allocation.name }}</progress>
-          <div class="allocation-meta"><span>{{ allocation.amount_cents|money }}</span><span>principal</span></div>
+          <div class="allocation-meta"><span>{{ allocation.amount_cents|money }}</span><span>position amount</span></div>
         </div>
         {% endfor %}
       </div>
@@ -273,8 +273,8 @@
     <section class="panel referral-rail">
       <div class="panel-head panel-head-tight">
         <div>
-          <span class="panel-eyebrow">Network</span>
-          <h2>Your affiliate network</h2>
+          <span class="panel-eyebrow">Invites</span>
+          <h2>People you invited</h2>
         </div>
         <span class="panel-count">{{ referral.downline_count }}</span>
       </div>
@@ -296,7 +296,7 @@
 
     <section class="rail-note">
       <span>{{ icon("info", 16) }}</span>
-      <p>Workspace-scoped records and CSRF-protected actions keep this ledger inspectable. Displayed distributions and affiliate credits are illustrative; this demo is not connected to live markets or payment networks.</p>
+      <p>This is a demo account. Its balances, payment estimates and invite credits are examples. No real trades or payments happen here.</p>
     </section>
   </aside>
 </div>

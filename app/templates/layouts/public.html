@@ -6,7 +6,7 @@
 {% block body %}
 <div class="prototype-bar">
   <span class="prototype-dot" aria-hidden="true"></span>
-  <span>Brokerage workflow demo — balances, returns and referral credits are illustrative. No live trading, deposits or payouts.</span>
+  <span>Demo site — balances and returns are examples. No real trades or payments.</span>
 </div>
 
 <header class="site-header" data-header>
@@ -46,21 +46,21 @@
   <div class="shell footer-grid">
     <div class="footer-brand">
       {{ logo() }}
-      <p>Architecture for considered capital.<br>A design and engineering demonstration.</p>
-      <span class="status-pill"><span class="status-dot"></span> Brokerage workflow demo</span>
+      <p>A simple way to track positions, balances and invites.</p>
+      <span class="status-pill"><span class="status-dot"></span> Demo site</span>
     </div>
     <div class="footer-col">
-      <h2>Workspace</h2>
-      <a href="{{ url_for('portfolio.index') if current_user else url_for('auth.login') }}">Position book</a>
-      <a href="{{ url_for('wallet.index') if current_user else url_for('auth.login') }}">Cash ledger</a>
-      <a href="{{ url_for('referrals.index') if current_user else url_for('auth.login') }}">Affiliate network</a>
+      <h2>Your account</h2>
+      <a href="{{ url_for('portfolio.index') if current_user else url_for('auth.login') }}">Positions</a>
+      <a href="{{ url_for('wallet.index') if current_user else url_for('auth.login') }}">Wallet</a>
+      <a href="{{ url_for('referrals.index') if current_user else url_for('auth.login') }}">Invites</a>
     </div>
     <div class="footer-col">
       <h2>Account</h2>
       {% if current_user %}
         <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
-        <a href="{{ url_for('wallet.index') }}">Cash ledger</a>
-        <a href="{{ url_for('referrals.index') }}">Affiliate network</a>
+        <a href="{{ url_for('wallet.index') }}">Wallet</a>
+        <a href="{{ url_for('referrals.index') }}">Invites</a>
       {% else %}
         <a href="{{ url_for('auth.login') }}">Sign in</a>
         <a href="{{ url_for('auth.signup') }}">Create account</a>
@@ -68,13 +68,13 @@
       {% endif %}
     </div>
     <div class="footer-col footer-note">
-      <h2>A note on risk</h2>
-      <p>Demo environment only. Displayed rates, balances and referral credits are illustrative. No live trading, money movement or investment advice is provided.</p>
+      <h2>About this demo</h2>
+      <p>Balances, rates and credits are examples. No real trades or payments happen here.</p>
     </div>
   </div>
   <div class="shell footer-base">
-    <span>© {{ current_year }} Sigma Investments — workflow demo</span>
-    <span>No live trading · No payment network · No custody</span>
+    <span>© {{ current_year }} Sigma Investments — demo site</span>
+    <span>No real trades or payments</span>
   </div>
 </footer>
 {% endblock %}

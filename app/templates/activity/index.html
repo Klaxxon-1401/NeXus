@@ -7,9 +7,9 @@
 {% block app_content %}
 <div class="page-head">
   <div class="page-head-copy">
-    <span class="eyebrow"><span class="eyebrow-line"></span> Ledger / {{ pagination.total }} entries</span>
-    <h1>Every movement,<br><em>on the record.</em></h1>
-    <p>The full statement for your account. Pending rows are requests, not settled money.</p>
+    <span class="eyebrow"><span class="eyebrow-line"></span> Activity / {{ pagination.total }} items</span>
+    <h1>Your account<br><em>history.</em></h1>
+    <p>See deposits, withdrawals, positions and demo credits. Pending items are still waiting for review.</p>
   </div>
   <div class="page-actions">
     <a class="button button-secondary" href="{{ url_for('wallet.index') }}">{{ icon("wallet", 16) }} Wallet</a>
@@ -98,7 +98,7 @@
   {% else %}
     {{ empty_state(
       "No entries match this filter",
-      "Try a different kind or status, or submit a demo deposit order to start the ledger.",
+      "Try a different filter, or make a demo deposit request to get started.",
       "View wallet", url_for('wallet.index'), "activity"
     ) }}
   {% endif %}

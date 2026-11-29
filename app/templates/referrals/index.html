@@ -7,9 +7,9 @@
 {% block app_content %}
 <div class="page-head">
   <div class="page-head-copy">
-    <span class="eyebrow"><span class="eyebrow-line"></span> Affiliate network / five levels</span>
-    <h1>Your network,<br><em>in plain sight.</em></h1>
-    <p>Invite people into your workspace. When a demo position opens, the ledger records illustrative referral credits across up to five levels.</p>
+    <span class="eyebrow"><span class="eyebrow-line"></span> Invites / five levels</span>
+    <h1>Your invite network,<br><em>at a glance.</em></h1>
+    <p>Share your link to invite people. This demo shows how credits can be tracked across five levels when someone opens a sample position.</p>
   </div>
   <div class="page-actions">
     <button class="button button-secondary" type="button" data-copy="{{ invite_link }}">{{ icon("copy", 16) }} Copy invite link</button>
@@ -32,9 +32,9 @@
   </div>
 
   <div class="referral-hero-stats">
-    <div><span>Total ledger credits</span><strong>{{ overview.total_earned_cents|money }}</strong><small>Demo values only</small></div>
-    <div><span>Downline</span><strong>{{ overview.downline_count }}</strong><small>{{ overview.direct_count }} direct · depth {{ overview.max_depth }}/5</small></div>
-    <div><span>Credit source</span><strong>Demo ledger</strong><small>No real commission is paid</small></div>
+    <div><span>Total invite credits</span><strong>{{ overview.total_earned_cents|money }}</strong><small>Demo values only</small></div>
+    <div><span>People invited</span><strong>{{ overview.downline_count }}</strong><small>{{ overview.direct_count }} direct · {{ overview.max_depth }} levels deep</small></div>
+    <div><span>Where credits go</span><strong>Demo balance</strong><small>No real money is paid</small></div>
   </div>
 
   <div class="referral-hero-ladder" aria-hidden="true">
@@ -49,18 +49,18 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">Commission schedule</span>
-          <h2>Five affiliate levels, demo rates</h2>
+          <span class="panel-eyebrow">Credit rates</span>
+          <h2>Five levels</h2>
         </div>
-        <span class="chip">Calculated on principal</span>
+        <span class="chip">Based on position amount</span>
       </div>
 
       <div class="commission-table" role="table" aria-label="Commission rates and earnings by level">
         <div class="commission-row commission-head" role="row">
           <span role="columnheader">Level</span>
-          <span role="columnheader">Relationship</span>
+          <span role="columnheader">Who invited them</span>
           <span role="columnheader">Rate</span>
-          <span role="columnheader">Members</span>
+          <span role="columnheader">People</span>
           <span role="columnheader">Demo credits</span>
         </div>
         {% for level in overview.by_level %}
@@ -77,7 +77,7 @@
       <div class="worked-example">
         <div>
           <span class="worked-label">Illustrative example</span>
-          <p>A $10,000 demo position records illustrative level credits when the position opens.</p>
+          <p>A $10,000 sample position shows how credits are split across the levels.</p>
         </div>
         <div class="worked-values">
           <span>$225.00</span><span>$125.00</span><span>$75.00</span><span>$50.00</span><span>$25.00</span>
@@ -90,7 +90,7 @@
       <div class="panel-head">
         <div>
           <span class="panel-eyebrow">Network</span>
-          <h2>Downline by level</h2>
+          <h2>People by level</h2>
         </div>
         <span class="panel-count">{{ overview.downline_count }}</span>
       </div>
@@ -101,8 +101,8 @@
         <div class="downline-group">
           <div class="downline-head">
             <span class="downline-tag">L{{ level.level }}</span>
-            <strong>{{ ["Direct", "Second", "Third", "Fourth", "Fifth"][loop.index0] }} degree</strong>
-            <span>{{ level.rate_percent }} · {{ level.members }} member{{ "s" if level.members != 1 }}</span>
+              <strong>Level {{ level.level }}</strong>
+            <span>{{ level.rate_percent }} · {{ level.members }} people</span>
           </div>
           {% if level_members[level.level] %}
           <div class="downline-members">
@@ -114,7 +114,7 @@
                 <span>Joined {{ member.joined_at|date("%b %Y") }}</span>
               </div>
               <div class="member-metric"><span>Portfolio</span><strong>{{ member.portfolio_cents|money }}</strong></div>
-              <div class="member-metric"><span>You earned</span><strong>{{ member.earned_from_member_cents|money }}</strong></div>
+              <div class="member-metric"><span>Demo credits</span><strong>{{ member.earned_from_member_cents|money }}</strong></div>
             </div>
             {% endfor %}
           </div>
@@ -134,8 +134,8 @@
     <section class="panel">
       <div class="panel-head panel-head-tight">
         <div>
-          <span class="panel-eyebrow">Recent ledger activity</span>
-          <h2>Affiliate credits</h2>
+          <span class="panel-eyebrow">Recent activity</span>
+          <h2>Invite credits</h2>
         </div>
       </div>
       {% if overview.recent_commissions %}
@@ -147,7 +147,7 @@
       {% else %}
         <div class="rail-empty">
           <p>No affiliate credits yet.</p>
-          <p class="muted-copy">A demo credit is recorded once per position and beneficiary.</p>
+          <p class="muted-copy">The demo adds each credit once per position and person.</p>
         </div>
       {% endif %}
     </section>
@@ -175,20 +175,20 @@
       <div class="panel-head panel-head-tight">
         <div>
           <span class="panel-eyebrow">Rules</span>
-          <h2>How it resolves</h2>
+          <h2>How it works</h2>
         </div>
       </div>
       <ol class="rule-list">
-        <li><span>01</span><p>Demo credits are recorded once per position, not monthly.</p></li>
-        <li><span>02</span><p>Rates apply to the investor's principal, rounded half-up.</p></li>
-        <li><span>03</span><p>The demo ledger records them; they are not cash payments.</p></li>
-        <li><span>04</span><p>Each payout has a unique idempotency key and immutable record.</p></li>
+        <li><span>01</span><p>Credits are shown once when a demo position opens.</p></li>
+        <li><span>02</span><p>Each rate is based on the sample position amount.</p></li>
+        <li><span>03</span><p>Credits stay in the demo balance. They are not cash.</p></li>
+        <li><span>04</span><p>The activity list keeps a record of each credit.</p></li>
       </ol>
     </section>
 
     <section class="rail-note">
       <span>{{ icon("info", 16) }}</span>
-      <p>All five levels and their rates are demonstrated in a workspace-scoped ledger. They do not recruit real investors or pay real commissions.</p>
+      <p>All five levels are examples. This demo does not recruit investors or pay real commissions.</p>
     </section>
   </aside>
 </div>

@@ -61,7 +61,7 @@
       <a class="sidebar-link" href="{{ url_for('public.landing') }}">{{ icon("external", 17) }} View public site</a>
       <div class="sidebar-help">
         <span class="help-icon">{{ icon("shield", 16) }}</span>
-        <div><strong>Demo brokerage</strong><p>No live trading or money movement.</p></div>
+        <div><strong>Demo account</strong><p>No real trades or payments.</p></div>
       </div>
 
       <div class="user-card">
@@ -101,8 +101,8 @@
       {% block app_content %}{% endblock %}
 
       <footer class="app-footer">
-        <span>© {{ current_year }} Sigma Investments. A technical prototype.</span>
-        <span class="app-footer-links"><a href="{{ url_for('public.landing') }}">Platform overview</a><span>·</span><span>Not financial advice</span></span>
+        <span>© {{ current_year }} Sigma Investments. Demo site.</span>
+        <span class="app-footer-links"><a href="{{ url_for('public.landing') }}">Home</a><span>·</span><span>Not financial advice</span></span>
       </footer>
     </main>
   </div>

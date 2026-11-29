@@ -85,8 +85,8 @@ class SignupForm(FlaskForm):
         validators=[Length(max=16)],
     )
     accept_terms = BooleanField(
-        "I understand this is an educational prototype, not a financial product",
-        validators=[DataRequired(message="Please acknowledge the prototype notice.")],
+        "I understand this is a demo, not a real investment service",
+        validators=[DataRequired(message="Please confirm that this is a demo.")],
     )
     submit = SubmitField("Create account")
 
@@ -211,8 +211,8 @@ class WithdrawalForm(FlaskForm):
         validators=[DataRequired(), Length(min=20, max=128)],
     )
     acknowledge = BooleanField(
-        "I understand this demo withdrawal request does not send funds through the platform",
-        validators=[DataRequired(message="Please acknowledge that this is a demo withdrawal request.")],
+        "I understand this is a demo request and no real funds are sent",
+        validators=[DataRequired(message="Please confirm this is a demo request.")],
     )
     submit = SubmitField("Request withdrawal")
 
@@ -236,8 +236,8 @@ class InvestmentForm(FlaskForm):
         validators=[DataRequired()],
     )
     acknowledge = BooleanField(
-        "I understand this demo position does not purchase securities and displayed returns are illustrative",
-        validators=[DataRequired(message="Please acknowledge that this is a demo position.")],
+        "I understand this demo position does not buy securities and its returns are examples",
+        validators=[DataRequired(message="Please confirm this is a demo position.")],
     )
     submit = SubmitField("Open position")
 

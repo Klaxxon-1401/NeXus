@@ -5,9 +5,9 @@
 
 {% block auth_content %}
 <div class="auth-heading auth-heading-compact">
-  <span class="eyebrow"><span class="eyebrow-line"></span> Open an account</span>
-  <h1>Make your<br><em>own signal.</em></h1>
-  <p>Your first account creates an isolated workspace. Invitees join the inviter's workspace so referral relationships stay within one clean book.</p>
+  <span class="eyebrow"><span class="eyebrow-line"></span> Create an account</span>
+  <h1>Make it<br><em>your own.</em></h1>
+  <p>Create a new workspace, or join someone else’s with their invite code.</p>
 </div>
 
 {% if invite_code %}
@@ -16,14 +16,14 @@
     <span class="invite-icon">{{ icon("users", 18) }}</span>
     <div>
       <strong>You were invited by {{ referrer_preview.private_name }}</strong>
-      <p>You'll join <b>{{ referrer_preview.tenant.name }}</b> as an investor.</p>
+    <p>You’ll join <b>{{ referrer_preview.tenant.name }}</b>.</p>
     </div>
     <span class="invite-code">{{ invite_code }}</span>
   </div>
   {% else %}
   <div class="notice notice-warning">
     <span>{{ icon("info", 17) }}</span>
-    <p>Invite code <strong>{{ invite_code }}</strong> was not found. You can enter a valid code or create a new workspace instead.</p>
+    <p>We couldn’t find invite code <strong>{{ invite_code }}</strong>. Check the code, or create a new workspace.</p>
   </div>
   {% endif %}
 {% endif %}
@@ -54,13 +54,13 @@
   <div class="auth-divider"><span>Workspace or invitation</span></div>
 
   <div class="form-split">
-    {{ field(form.referral_code, label="Invite code (optional)", placeholder="e.g. K7M4PZQX", hint="Join an existing workspace and build the referral tree.", autocomplete="off") }}
+    {{ field(form.referral_code, label="Invite code (optional)", placeholder="e.g. K7M4PZQX", hint="Use a code to join someone’s workspace.", autocomplete="off") }}
     <div data-workspace-field>
       {{ field(form.workspace_name, label="Workspace name", placeholder="e.g. Northstar Circle", hint="Only used when you are not joining with a code.", autocomplete="organization") }}
     </div>
   </div>
 
-  {{ field(form.accept_terms, label="I understand this is an educational prototype, not a financial product") }}
+  {{ field(form.accept_terms, label="I understand this is a demo, not a real investment service") }}
 
   <button class="button button-primary button-full button-large auth-submit" type="submit">
     <span>Create workspace</span>{{ icon("arrow-up-right", 17) }}
