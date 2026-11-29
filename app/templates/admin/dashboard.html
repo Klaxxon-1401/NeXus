@@ -10,7 +10,7 @@
     <div class="page-head-copy">
       <span class="eyebrow">{{ icon("shield", 16) }} Admin panel</span>
       <h1>Wallet operations review</h1>
-      <p>Approve or reject pending deposits and withdrawals across all workspaces.</p>
+      <p>Verify transfers outside the site, then record whether funds were received or sent. Deposits are credited to the user’s wallet after confirmation.</p>
     </div>
     <div class="page-actions">
       <a class="button button-secondary" href="{{ url_for('admin.users') }}">{{ icon("users", 16) }} All users</a>
@@ -108,7 +108,7 @@
               <div class="withdrawal-actions">
                 <form method="post" action="{{ url_for('admin.approve_deposit', transaction_id=tx.id, tenant_id=selected_tenant_id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Approve</button>
+                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Confirm received &amp; credit</button>
                 </form>
                 <form method="post" action="{{ url_for('admin.reject_deposit', transaction_id=tx.id, tenant_id=selected_tenant_id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -175,11 +175,11 @@
                     type="text"
                     name="external_transaction_id"
                     class="external-tx-input"
-                    placeholder="External TX ID (required)"
+                    placeholder="Payout TX ID (required)"
                     required
                     aria-label="External transaction ID"
                   >
-                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Approve</button>
+                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Confirm sent</button>
                 </form>
                 <form method="post" action="{{ url_for('admin.reject_withdrawal', transaction_id=tx.id, tenant_id=selected_tenant_id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

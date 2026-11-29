@@ -2,20 +2,15 @@
 
 from __future__ import annotations
 
-import uuid
-
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import select
 
 from ..extensions import db, limiter
 from ..forms import DepositForm, WithdrawalForm
 from ..models import Transaction, User
-from ..security import demo_only, login_required
+from ..security import login_required
 from ..services.errors import ServiceError
 from ..services.wallet import (
-    demo_approve_withdrawal,
-    demo_confirm_deposit,
-    demo_reject_withdrawal,
     request_deposit,
     request_withdrawal,
     wallet_totals,
@@ -122,48 +117,3 @@ def withdraw():
         "wallet/index.html",
         **_wallet_context(deposit_form=DepositForm(), withdrawal_form=form),
     ), 400
-
-
-@wallet_bp.post("/deposits/<uuid:transaction_id>/confirm")
-@login_required
-@demo_only
-@limiter.limit("20 per minute", methods=["POST"])
-def confirm_deposit(transaction_id: uuid.UUID):
-    try:
-        transaction = demo_confirm_deposit(user=g.user, transaction_id=transaction_id)
-    except ServiceError as exc:
-        flash(exc.message, "error")
-    else:
-        flash(
-            f"Demo deposit ${transaction.amount_cents / 100:,.2f} credited to available cash.",
-            "success",
-        )
-    return redirect(url_for("wallet.index", _anchor="activity"))
-
-
-@wallet_bp.post("/withdrawals/<uuid:transaction_id>/approve")
-@login_required
-@demo_only
-@limiter.limit("20 per minute", methods=["POST"])
-def approve_withdrawal(transaction_id: uuid.UUID):
-    try:
-        transaction = demo_approve_withdrawal(user=g.user, transaction_id=transaction_id)
-    except ServiceError as exc:
-        flash(exc.message, "error")
-    else:
-        flash(f"Demo withdrawal {transaction.reference} marked as paid.", "success")
-    return redirect(url_for("wallet.index", _anchor="pending"))
-
-
-@wallet_bp.post("/withdrawals/<uuid:transaction_id>/reject")
-@login_required
-@demo_only
-@limiter.limit("20 per minute", methods=["POST"])
-def reject_withdrawal(transaction_id: uuid.UUID):
-    try:
-        demo_reject_withdrawal(user=g.user, transaction_id=transaction_id)
-    except ServiceError as exc:
-        flash(exc.message, "error")
-    else:
-        flash("Withdrawal rejected and the reserved funds returned to your balance.", "success")
-    return redirect(url_for("wallet.index", _anchor="pending"))

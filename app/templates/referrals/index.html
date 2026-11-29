@@ -2,14 +2,14 @@
 {% from "components/ui.html" import icon, empty_state %}
 {% from "components/ledger.html" import transaction_row, status_badge with context %}
 
-{% block title %}Referrals · Sigma Investments{% endblock %}
+{% block title %}Affiliate network · Sigma Investments{% endblock %}
 
 {% block app_content %}
 <div class="page-head">
   <div class="page-head-copy">
-    <span class="eyebrow"><span class="eyebrow-line"></span> Network / five levels</span>
-    <h1>Your tree,<br><em>in plain sight.</em></h1>
-    <p>Invite people into your workspace. When anyone in your downline opens a position, commissions flow upward for up to five levels.</p>
+    <span class="eyebrow"><span class="eyebrow-line"></span> Affiliate network / five levels</span>
+    <h1>Your network,<br><em>in plain sight.</em></h1>
+    <p>Invite people into your workspace. When a demo position opens, the ledger records illustrative referral credits across up to five levels.</p>
   </div>
   <div class="page-actions">
     <button class="button button-secondary" type="button" data-copy="{{ invite_link }}">{{ icon("copy", 16) }} Copy invite link</button>
@@ -32,9 +32,9 @@
   </div>
 
   <div class="referral-hero-stats">
-    <div><span>Total earned</span><strong>{{ overview.total_earned_cents|money }}</strong><small>Lifetime commissions</small></div>
+    <div><span>Total ledger credits</span><strong>{{ overview.total_earned_cents|money }}</strong><small>Demo values only</small></div>
     <div><span>Downline</span><strong>{{ overview.downline_count }}</strong><small>{{ overview.direct_count }} direct · depth {{ overview.max_depth }}/5</small></div>
-    <div><span>Commission payer</span><strong>Platform</strong><small>Principal is never reduced</small></div>
+    <div><span>Credit source</span><strong>Demo ledger</strong><small>No real commission is paid</small></div>
   </div>
 
   <div class="referral-hero-ladder" aria-hidden="true">
@@ -50,7 +50,7 @@
       <div class="panel-head">
         <div>
           <span class="panel-eyebrow">Commission schedule</span>
-          <h2>Five levels, fixed percentages</h2>
+          <h2>Five affiliate levels, demo rates</h2>
         </div>
         <span class="chip">Calculated on principal</span>
       </div>
@@ -61,7 +61,7 @@
           <span role="columnheader">Relationship</span>
           <span role="columnheader">Rate</span>
           <span role="columnheader">Members</span>
-          <span role="columnheader">Earned</span>
+          <span role="columnheader">Demo credits</span>
         </div>
         {% for level in overview.by_level %}
         <div class="commission-row" role="row">
@@ -76,8 +76,8 @@
 
       <div class="worked-example">
         <div>
-          <span class="worked-label">Worked example</span>
-          <p>A $10,000 position pays the upline once, at the moment the position opens.</p>
+          <span class="worked-label">Illustrative example</span>
+          <p>A $10,000 demo position records illustrative level credits when the position opens.</p>
         </div>
         <div class="worked-values">
           <span>$225.00</span><span>$125.00</span><span>$75.00</span><span>$50.00</span><span>$25.00</span>
@@ -125,7 +125,7 @@
         {% endfor %}
       </div>
       {% else %}
-        {{ empty_state("Your network is waiting", "Share your invite link. When someone joins and opens a position, the first commission lands here.", "Copy your invite link", "#invite", "users") }}
+        {{ empty_state("Your network is waiting", "Share your invite link. When someone joins and opens a demo position, the first illustrative ledger credit appears here.", "Preview invite sign-up", url_for('auth.signup', ref=current_user.referral_code), "users") }}
       {% endif %}
     </section>
   </div>
@@ -134,8 +134,8 @@
     <section class="panel">
       <div class="panel-head panel-head-tight">
         <div>
-          <span class="panel-eyebrow">Recent payouts</span>
-          <h2>Commissions</h2>
+          <span class="panel-eyebrow">Recent ledger activity</span>
+          <h2>Affiliate credits</h2>
         </div>
       </div>
       {% if overview.recent_commissions %}
@@ -146,8 +146,8 @@
       </div>
       {% else %}
         <div class="rail-empty">
-          <p>No commissions yet.</p>
-          <p class="muted-copy">A commission is generated once per investment, per beneficiary.</p>
+          <p>No affiliate credits yet.</p>
+          <p class="muted-copy">A demo credit is recorded once per position and beneficiary.</p>
         </div>
       {% endif %}
     </section>
@@ -179,16 +179,16 @@
         </div>
       </div>
       <ol class="rule-list">
-        <li><span>01</span><p>Commissions are paid once per position, not monthly.</p></li>
+        <li><span>01</span><p>Demo credits are recorded once per position, not monthly.</p></li>
         <li><span>02</span><p>Rates apply to the investor's principal, rounded half-up.</p></li>
-        <li><span>03</span><p>The platform funds them; the investor's principal is untouched.</p></li>
+        <li><span>03</span><p>The demo ledger records them; they are not cash payments.</p></li>
         <li><span>04</span><p>Each payout has a unique idempotency key and immutable record.</p></li>
       </ol>
     </section>
 
     <section class="rail-note">
       <span>{{ icon("info", 16) }}</span>
-      <p>Referral percentages and plan returns are fictional. This prototype does not recruit real investors or pay real commissions.</p>
+      <p>All five levels and their rates are demonstrated in a workspace-scoped ledger. They do not recruit real investors or pay real commissions.</p>
     </section>
   </aside>
 </div>

@@ -102,8 +102,8 @@ TRANSACTION_KIND_LABELS = {
     "deposit": "Deposit",
     "withdrawal": "Withdrawal",
     "withdrawal_refund": "Withdrawal refund",
-    "investment": "Investment",
-    "return": "Monthly return",
+    "investment": "Position allocation",
+    "return": "Distribution credit",
     "referral": "Referral commission",
 }
 

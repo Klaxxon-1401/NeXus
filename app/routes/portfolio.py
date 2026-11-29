@@ -4,13 +4,9 @@ from __future__ import annotations
 
 import uuid
 
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
-from sqlalchemy import select
-
-from ..constants import PLANS
+from flask import Blueprint, flash, g, redirect, render_template, url_for
 from ..extensions import limiter
 from ..forms import InvestmentForm
-from ..models import Investment
 from ..security import demo_only, login_required
 from ..services.errors import ServiceError
 from ..services.investments import (
@@ -35,7 +31,6 @@ def _portfolio_context(form: InvestmentForm) -> dict:
         "summary": summary,
         "schedules": schedules,
         "form": form,
-        "plans": PLANS.values(),
         "totals": wallet_totals(g.user),
         "referral_earnings_cents": total_referral_earnings(g.user),
         "active_page": "portfolio",
@@ -45,10 +40,7 @@ def _portfolio_context(form: InvestmentForm) -> dict:
 @portfolio_bp.get("")
 @login_required
 def index():
-    selected = request.args.get("plan", "meridian")
-    if selected not in PLANS:
-        selected = "meridian"
-    form = InvestmentForm(plan_code=selected)
+    form = InvestmentForm()
     return render_template(
         "portfolio/index.html",
         **_portfolio_context(form),
@@ -66,20 +58,22 @@ def invest():
             "Check the investment details and try again.",
         )
         flash(first_error, "error")
-        return redirect(url_for("portfolio.index", plan=request.form.get("plan_code", "meridian")))
+        return redirect(url_for("portfolio.index"))
 
     try:
         investment = create_investment(
             user=g.user,
-            plan_code=form.plan_code.data,
+            # New accounts use one generic illustrative position profile.
+            # Legacy plan codes remain stored on existing demo records.
+            plan_code="meridian",
             amount_cents=form.amount.cents,
         )
     except ServiceError as exc:
         flash(exc.message, "error")
-        return redirect(url_for("portfolio.index", plan=form.plan_code.data))
+        return redirect(url_for("portfolio.index"))
 
     flash(
-        f"{investment.plan_name} position opened for ${investment.principal_cents / 100:,.2f}.",
+        f"Demo position opened for ${investment.principal_cents / 100:,.2f}.",
         "success",
     )
     return redirect(url_for("portfolio.index"))
@@ -98,7 +92,7 @@ def simulate_return(investment_id: uuid.UUID):
         flash(exc.message, "error")
     else:
         flash(
-            f"Simulated ${transaction.amount_cents / 100:,.2f} return credited for one month.",
+            f"Demo distribution credit posted: ${transaction.amount_cents / 100:,.2f}.",
             "success",
         )
     return redirect(url_for("portfolio.index"))

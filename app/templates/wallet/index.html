@@ -7,7 +7,7 @@
 {% block app_content %}
 <div class="page-head">
   <div class="page-head-copy">
-    <span class="eyebrow"><span class="eyebrow-line"></span> Treasury / simulated USD</span>
+    <span class="eyebrow"><span class="eyebrow-line"></span> Cash ledger / USD</span>
     <h1>Move funds,<br><em>without the fog.</em></h1>
     <p>Requests are recorded the moment they are created. Deposits stay pending until verified; withdrawals reserve cash immediately.</p>
   </div>
@@ -52,11 +52,11 @@
       </div>
 
       <div class="flow-note">
-        <span class="flow-step"><i>01</i> Create a request</span>
+        <span class="flow-step"><i>01</i> Submit deposit order</span>
         <span class="flow-line" aria-hidden="true"></span>
-        <span class="flow-step"><i>02</i> Send to the platform address</span>
+        <span class="flow-step"><i>02</i> Send funds externally</span>
         <span class="flow-line" aria-hidden="true"></span>
-        <span class="flow-step"><i>03</i> A provider confirms</span>
+        <span class="flow-step"><i>03</i> Operations verifies settlement</span>
       </div>
 
       <form class="auth-form deposit-form" method="post" action="{{ url_for('wallet.deposit') }}" novalidate>
@@ -156,13 +156,7 @@
             </div>
           </div>
           <div class="request-actions">
-            <span class="status-badge status-pending"><span></span>Awaiting confirmation</span>
-            {% if demo_mode %}
-            <form method="post" action="{{ url_for('wallet.confirm_deposit', transaction_id=transaction.id) }}" data-confirm="Simulate a verified provider webhook and credit this deposit?">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="button button-small button-demo" type="submit">{{ icon("check", 14) }} Simulate confirmation</button>
-            </form>
-            {% endif %}
+            <span class="status-badge status-pending"><span></span>Awaiting Operations review</span>
           </div>
         </article>
         {% endfor %}
@@ -178,26 +172,12 @@
             </div>
           </div>
           <div class="request-actions">
-            <span class="status-badge status-pending"><span></span>Reserved</span>
-            {% if demo_mode %}
-            <div class="demo-review-actions">
-              <form method="post" action="{{ url_for('wallet.approve_withdrawal', transaction_id=transaction.id) }}" data-confirm="Approve this withdrawal and mark the payout complete?">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="button button-small button-demo" type="submit">Approve</button>
-              </form>
-              <form method="post" action="{{ url_for('wallet.reject_withdrawal', transaction_id=transaction.id) }}" data-confirm="Reject this withdrawal and return the reserved funds?">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="button button-small button-ghost" type="submit">Reject</button>
-              </form>
-            </div>
-            {% endif %}
+            <span class="status-badge status-pending"><span></span>Funds reserved · awaiting Operations review</span>
           </div>
         </article>
         {% endfor %}
       </div>
-      {% if demo_mode %}
-      <p class="panel-note">{{ icon("info", 14) }} Demo controls simulate provider webhooks and operations review. They are unavailable in production.</p>
-      {% endif %}
+      <p class="panel-note">{{ icon("info", 14) }} Operations verifies deposits and withdrawals outside this site. A confirmed deposit is credited to your available balance; a withdrawal is marked complete only after Operations sends it. Rejected withdrawals return to your balance.</p>
     </section>
     {% endif %}
   </div>
@@ -224,7 +204,7 @@
 
     <section class="rail-note">
       <span>{{ icon("shield", 16) }}</span>
-      <p>Wallet balances are tenant-scoped and stored in integer cents. A real deployment would reconcile every completed row against a provider settlement report.</p>
+      <p>Wallet balances are tenant-scoped and stored in integer cents. Operations confirms external transfers and records each result here.</p>
     </section>
 
     <section class="panel">

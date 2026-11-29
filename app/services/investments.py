@@ -334,26 +334,11 @@ def portfolio_summary(user: User) -> dict:
     returns_earned = int(returns_earned or 0)
     monthly_income = sum(inv.monthly_return_cents for inv in active)
 
-    allocation_rows: dict[str, dict] = {}
-    for investment in active:
-        entry = allocation_rows.setdefault(
-            investment.plan_code,
-            {
-                "code": investment.plan_code,
-                "name": investment.plan_name,
-                "amount_cents": 0,
-            },
-        )
-        entry["amount_cents"] += investment.principal_cents
-    allocations = sorted(
-        allocation_rows.values(), key=lambda item: item["amount_cents"], reverse=True
+    allocations = (
+        [{"code": "position", "name": "Active positions", "amount_cents": active_principal, "percent": 100}]
+        if active_principal
+        else []
     )
-    for allocation in allocations:
-        allocation["percent"] = (
-            round(allocation["amount_cents"] / active_principal * 100)
-            if active_principal
-            else 0
-        )
 
     projection = projection_series(active)
     return {

@@ -34,6 +34,9 @@ def start_session(user: User) -> None:
     """
     session.clear()
     session.permanent = True
+    # Rotate CSRF state along with the authenticated session. The login POST
+    # token was bound to the pre-auth session, so seed the new session now.
+    session["csrf_token"] = secrets.token_hex(32)
     session["user_id"] = str(user.id)
     session["tenant_id"] = str(user.tenant_id)
     session["authenticated_at"] = datetime.now(timezone.utc).timestamp()

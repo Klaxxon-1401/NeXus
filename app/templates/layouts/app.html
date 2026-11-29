@@ -48,7 +48,7 @@
         {% endif %}
       </a>
       <a href="{{ url_for('referrals.index') }}" class="nav-item{% if active_page == 'referrals' %} is-active{% endif %}" {% if active_page == 'referrals' %}aria-current="page"{% endif %}>
-        {{ icon("users", 19) }} <span>Referrals</span>
+        {{ icon("users", 19) }} <span>Affiliate network</span>
       </a>
       <a href="{{ url_for('activity.index') }}" class="nav-item{% if active_page == 'activity' %} is-active{% endif %}" {% if active_page == 'activity' %}aria-current="page"{% endif %}>
         {{ icon("activity", 19) }} <span>Activity</span>
@@ -61,7 +61,7 @@
       <a class="sidebar-link" href="{{ url_for('public.landing') }}">{{ icon("external", 17) }} View public site</a>
       <div class="sidebar-help">
         <span class="help-icon">{{ icon("shield", 16) }}</span>
-        <div><strong>Simulation only</strong><p>Balances and payouts are fictional.</p></div>
+        <div><strong>Demo brokerage</strong><p>No live trading or money movement.</p></div>
       </div>
 
       <div class="user-card">

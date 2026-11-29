@@ -27,7 +27,7 @@
   <span class="ledger-icon ledger-icon-{{ transaction.kind }}">{{ kind_icon(transaction.kind) }}</span>
   <div class="ledger-main">
     <div class="ledger-title">
-      <strong>{{ transaction.description }}</strong>
+      <strong>{% if transaction.kind == "investment" %}Position allocation{% elif transaction.kind == "return" %}Position distribution credit{% else %}{{ transaction.description }}{% endif %}</strong>
       {{ status_badge(transaction.status) }}
     </div>
     <div class="ledger-meta">

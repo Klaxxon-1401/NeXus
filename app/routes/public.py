@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template
 from sqlalchemy import text
 
-from ..constants import PLANS, REFERRAL_LEVELS
 from ..extensions import db, limiter
 
 public_bp = Blueprint("public", __name__)
@@ -15,8 +14,6 @@ public_bp = Blueprint("public", __name__)
 def landing():
     return render_template(
         "public/landing.html",
-        plans=PLANS.values(),
-        referral_levels=REFERRAL_LEVELS,
         active_page="home",
     )
 

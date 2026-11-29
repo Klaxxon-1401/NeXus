@@ -11,15 +11,15 @@ from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..forms import AdminUserForm
-from ..models import Transaction, User, utcnow
+from ..models import Transaction, User
 from ..security import admin_required
 from ..services.errors import ServiceError
 from ..utils import normalize_email, normalize_referral_code
 from ..services.wallet import (
-    demo_confirm_deposit,
-    demo_approve_withdrawal,
-    demo_reject_withdrawal,
-    wallet_totals,
+    admin_confirm_deposit,
+    admin_confirm_withdrawal,
+    admin_reject_deposit,
+    admin_reject_withdrawal,
 )
 
 if TYPE_CHECKING:
@@ -98,23 +98,14 @@ def dashboard():
 @admin_bp.post("/deposits/<uuid:transaction_id>/approve")
 @admin_required
 def approve_deposit(transaction_id: uuid.UUID):
-    """Approve a pending deposit and credit the user's wallet."""
-    request_tx = db.session.get(Transaction, transaction_id)
-    if request_tx is None or request_tx.kind != "deposit":
-        flash("Deposit request not found.", "error")
-        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
+    """Confirm external receipt and credit the user's wallet."""
     try:
-        transaction = demo_confirm_deposit(user=request_tx.user, transaction_id=transaction_id)
+        transaction = admin_confirm_deposit(
+            transaction_id=transaction_id, admin_email=g.user.email
+        )
     except ServiceError as exc:
         flash(exc.message, "error")
     else:
-        transaction.details = {
-            **transaction.details,
-            "review": "approved",
-            "reviewed_by": f"admin:{g.user.email}",
-        }
-        db.session.commit()
         flash(
             f"Deposit {transaction.reference} (${transaction.amount_cents / 100:,.2f}) approved and credited to {transaction.user.full_name}.",
             "success",
@@ -125,25 +116,12 @@ def approve_deposit(transaction_id: uuid.UUID):
 @admin_bp.post("/deposits/<uuid:transaction_id>/reject")
 @admin_required
 def reject_deposit(transaction_id: uuid.UUID):
-    """Reject a pending deposit."""
-    transaction = db.session.get(Transaction, transaction_id)
-    if transaction is None:
-        flash("Deposit request not found.", "error")
-        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
-    if transaction.kind != "deposit" or transaction.status != "pending":
-        flash("That deposit has already been processed.", "error")
-        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
-    transaction.status = "rejected"
-    transaction.settled_at = utcnow()
-    transaction.details = {**transaction.details, "review": "rejected", "reviewed_by": f"admin:{g.user.email}"}
-
     try:
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        flash("Failed to reject deposit.", "error")
+        transaction = admin_reject_deposit(
+            transaction_id=transaction_id, admin_email=g.user.email
+        )
+    except ServiceError as exc:
+        flash(exc.message, "error")
     else:
         flash(f"Deposit {transaction.reference} rejected.", "success")
 
@@ -160,49 +138,19 @@ def approve_withdrawal(transaction_id: uuid.UUID):
         flash("External transaction ID is required to approve a withdrawal.", "error")
         return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
 
-    # Fetch the transaction first to validate
-    transaction = db.session.get(Transaction, transaction_id)
-    if transaction is None:
-        flash("Withdrawal request not found.", "error")
-        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
-    if transaction.kind != "withdrawal" or transaction.status != "pending":
-        flash("That withdrawal has already been processed.", "error")
-        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
-    # Validate it belongs to an active tenant
-    if transaction.tenant_id is None:
-        flash("Invalid withdrawal request.", "error")
-        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
     try:
-        # Use the existing service but we need to set the external reference
-        # The service expects the user to be the owner, but admin acts on behalf
-        # We'll call the service with the actual user, then update the external reference
-        transaction = demo_approve_withdrawal(user=transaction.user, transaction_id=transaction_id)
+        transaction = admin_confirm_withdrawal(
+            transaction_id=transaction_id,
+            external_tx_id=external_tx_id,
+            admin_email=g.user.email,
+        )
     except ServiceError as exc:
         flash(exc.message, "error")
         return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
-    # Update with the external transaction ID provided by admin
-    transaction.external_reference = external_tx_id
-    transaction.details = {
-        **transaction.details,
-        "external_transaction_id": external_tx_id,
-        "review": "approved",
-        "approved_by": f"admin:{g.user.email}",
-    }
-
-    try:
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        flash("Failed to finalize withdrawal approval.", "error")
-    else:
-        flash(
-            f"Withdrawal {transaction.reference} (${transaction.amount_cents / 100:,.2f}) approved for {transaction.user.full_name}. External TX: {external_tx_id}",
-            "success",
-        )
+    flash(
+        f"Withdrawal {transaction.reference} (${transaction.amount_cents / 100:,.2f}) marked sent for {transaction.user.full_name}. External TX: {external_tx_id}",
+        "success",
+    )
 
     return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
 
@@ -211,23 +159,13 @@ def approve_withdrawal(transaction_id: uuid.UUID):
 @admin_required
 def reject_withdrawal(transaction_id: uuid.UUID):
     """Reject a pending withdrawal and return funds to available balance."""
-    request_tx = db.session.get(Transaction, transaction_id)
-    if request_tx is None or request_tx.kind != "withdrawal":
-        flash("Withdrawal request not found.", "error")
-        return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
-
     try:
-        transaction = demo_reject_withdrawal(user=request_tx.user, transaction_id=transaction_id)
+        transaction = admin_reject_withdrawal(
+            transaction_id=transaction_id, admin_email=g.user.email
+        )
     except ServiceError as exc:
         flash(exc.message, "error")
     else:
-        # Update with admin info
-        transaction.details = {
-            **transaction.details,
-            "review": "rejected",
-            "rejected_by": f"admin:{g.user.email}",
-        }
-        db.session.commit()
         flash(
             f"Withdrawal {transaction.reference} (${transaction.amount_cents / 100:,.2f}) rejected for {transaction.user.full_name}. Funds returned to available balance.",
             "success",

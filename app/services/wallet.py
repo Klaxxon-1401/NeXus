@@ -51,8 +51,8 @@ def request_deposit(
 ) -> Transaction:
     """Create a pending deposit intent after format validation.
 
-    No balance changes yet: a deposit becomes spendable only after provider
-    confirmation. This keeps unverified browser input from minting funds.
+    No balance changes yet: an admin must verify receipt outside the site
+    before confirming the request. Browser input cannot mint spendable funds.
     """
     _validate_amount(amount_cents, kind="deposit")
     network = validate_network(network)
@@ -141,6 +141,65 @@ def demo_confirm_deposit(*, user: User, transaction_id: uuid.UUID) -> Transactio
     return request
 
 
+def admin_confirm_deposit(*, transaction_id: uuid.UUID, admin_email: str) -> Transaction:
+    """Record an operator-verified deposit and credit its owner's wallet.
+
+    Operations verifies the external transfer before calling this method. The
+    pending request itself becomes the completed ledger credit, so retries
+    cannot credit the same request twice.
+    """
+    request = db.session.scalar(
+        select(Transaction).where(Transaction.id == transaction_id).with_for_update()
+    )
+    if request is None or request.kind != "deposit":
+        raise ServiceError("Deposit request not found.", code="not_found")
+    if request.status != "pending":
+        raise ServiceError("That deposit has already been processed.")
+    if request.amount_cents <= 0:
+        raise ServiceError("Invalid deposit amount.")
+
+    wallet = _user_wallet(request.user)
+    wallet.available_balance_cents += request.amount_cents
+    request.balance_after_cents = wallet.available_balance_cents
+    request.status = "completed"
+    request.settled_at = utcnow()
+    request.details = {
+        **request.details,
+        "review": "received_and_credited",
+        "reviewed_by": f"admin:{admin_email}",
+    }
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+    return request
+
+
+def admin_reject_deposit(*, transaction_id: uuid.UUID, admin_email: str) -> Transaction:
+    """Reject a deposit request after checking the external transfer."""
+    request = db.session.scalar(
+        select(Transaction).where(Transaction.id == transaction_id).with_for_update()
+    )
+    if request is None or request.kind != "deposit":
+        raise ServiceError("Deposit request not found.", code="not_found")
+    if request.status != "pending":
+        raise ServiceError("That deposit has already been processed.")
+    request.status = "rejected"
+    request.settled_at = utcnow()
+    request.details = {
+        **request.details,
+        "review": "rejected",
+        "reviewed_by": f"admin:{admin_email}",
+    }
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+    return request
+
+
 def request_withdrawal(
     *,
     user: User,
@@ -217,6 +276,44 @@ def demo_approve_withdrawal(*, user: User, transaction_id: uuid.UUID) -> Transac
     return request
 
 
+def admin_confirm_withdrawal(
+    *, transaction_id: uuid.UUID, external_tx_id: str, admin_email: str
+) -> Transaction:
+    """Record a payout after an admin has sent it outside the application."""
+    external_tx_id = external_tx_id.strip()
+    if not external_tx_id:
+        raise ServiceError("External transaction ID is required.")
+
+    request = db.session.scalar(
+        select(Transaction).where(Transaction.id == transaction_id).with_for_update()
+    )
+    if request is None or request.kind != "withdrawal":
+        raise ServiceError("Withdrawal request not found.", code="not_found")
+    if request.status != "pending":
+        raise ServiceError("That withdrawal has already been processed.")
+
+    wallet = _user_wallet(request.user)
+    if wallet.pending_withdrawal_cents < request.amount_cents:
+        raise ServiceError("The pending withdrawal balance is inconsistent.")
+    wallet.pending_withdrawal_cents -= request.amount_cents
+    request.balance_after_cents = wallet.available_balance_cents
+    request.status = "completed"
+    request.settled_at = utcnow()
+    request.external_reference = external_tx_id
+    request.details = {
+        **request.details,
+        "external_transaction_id": external_tx_id,
+        "review": "sent_and_confirmed",
+        "reviewed_by": f"admin:{admin_email}",
+    }
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+    return request
+
+
 def demo_reject_withdrawal(*, user: User, transaction_id: uuid.UUID) -> Transaction:
     """Reject a pending withdrawal and return the reserved funds."""
     if not demo_mode_enabled():
@@ -231,6 +328,45 @@ def demo_reject_withdrawal(*, user: User, transaction_id: uuid.UUID) -> Transact
     request.status = "rejected"
     request.settled_at = utcnow()
     request.details = {**request.details, "review": "rejected", "reviewed_by": "demo-simulation"}
+    ledger.credit(
+        wallet=wallet,
+        amount_cents=request.amount_cents,
+        kind="withdrawal_refund",
+        description=f"Refund for withdrawal {request.reference}",
+        details={"original_transaction": request.reference, "reason": "request rejected"},
+        idempotency_key=f"withdrawal-refund:{request.id}",
+    )
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+    return request
+
+
+def admin_reject_withdrawal(
+    *, transaction_id: uuid.UUID, admin_email: str
+) -> Transaction:
+    """Reject a payout request and release the reserved funds to its owner."""
+    request = db.session.scalar(
+        select(Transaction).where(Transaction.id == transaction_id).with_for_update()
+    )
+    if request is None or request.kind != "withdrawal":
+        raise ServiceError("Withdrawal request not found.", code="not_found")
+    if request.status != "pending":
+        raise ServiceError("That withdrawal has already been processed.")
+
+    wallet = _user_wallet(request.user)
+    if wallet.pending_withdrawal_cents < request.amount_cents:
+        raise ServiceError("The pending withdrawal balance is inconsistent.")
+    wallet.pending_withdrawal_cents -= request.amount_cents
+    request.status = "rejected"
+    request.settled_at = utcnow()
+    request.details = {
+        **request.details,
+        "review": "rejected",
+        "reviewed_by": f"admin:{admin_email}",
+    }
     ledger.credit(
         wallet=wallet,
         amount_cents=request.amount_cents,

@@ -18,7 +18,7 @@ from wtforms import (
 )
 from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, ValidationError
 
-from .constants import NETWORK_CHOICES, PLAN_CHOICES
+from .constants import NETWORK_CHOICES
 from .services.payments import validate_wallet_address
 from .services.errors import ServiceError
 from .utils import is_valid_referral_code, normalize_referral_code, parse_money_to_cents
@@ -211,8 +211,8 @@ class WithdrawalForm(FlaskForm):
         validators=[DataRequired(), Length(min=20, max=128)],
     )
     acknowledge = BooleanField(
-        "I understand this is a simulated withdrawal request",
-        validators=[DataRequired(message="Please acknowledge the simulation.")],
+        "I understand this demo withdrawal request does not send funds through the platform",
+        validators=[DataRequired(message="Please acknowledge that this is a demo withdrawal request.")],
     )
     submit = SubmitField("Request withdrawal")
 
@@ -230,19 +230,14 @@ class WithdrawalForm(FlaskForm):
 
 
 class InvestmentForm(FlaskForm):
-    plan_code = SelectField(
-        "Plan",
-        choices=PLAN_CHOICES,
-        validators=[DataRequired()],
-    )
     amount = StringField(
         "Amount",
         filters=[_strip],
         validators=[DataRequired()],
     )
     acknowledge = BooleanField(
-        "I understand returns are simulated and not guaranteed",
-        validators=[DataRequired(message="Please acknowledge the simulation.")],
+        "I understand this demo position does not purchase securities and displayed returns are illustrative",
+        validators=[DataRequired(message="Please acknowledge that this is a demo position.")],
     )
     submit = SubmitField("Open position")
 
