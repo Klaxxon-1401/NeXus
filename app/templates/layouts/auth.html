@@ -27,21 +27,41 @@
       <p class="display-quote">“A calmer way to<br>see your <em>capital.</em>”</p>
       <p class="auth-aside-copy">Track positions, payment dates and invites in one private workspace.</p>
 
-      <div class="auth-terminal">
-        <div class="auth-terminal-head">
-          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span>Invite levels</span>
-          <span class="terminal-status"><span></span> Live demo</span>
-        </div>
-        <div class="referral-ladder referral-ladder-compact">
-          {% for level in referral_levels %}
-          <div class="referral-step">
-            <span class="level-tag">L{{ level.level }}</span>
-            <progress class="level-progress" max="100" value="{{ 100 - loop.index0 * 15 }}" aria-label="Level {{ level.level }} emphasis">{{ level.rate_percent }}</progress>
-            <strong>{{ level.rate_percent }}</strong>
+      <div class="distribution-card auth-distribution-card">
+        <header class="distribution-card-head">
+          <span class="eyebrow eyebrow-light"><span class="eyebrow-line"></span> Distribution example</span>
+          <span class="distribution-network">Example only</span>
+        </header>
+        <div class="distribution-summary">
+          <div class="distribution-principal">
+            <span class="micro-label">Investment amount</span>
+            <strong>₹1,05,000</strong>
           </div>
-          {% endfor %}
+          <div class="distribution-monthly">
+            <span class="micro-label">Per month</span>
+            <strong>₹10,000</strong>
+          </div>
         </div>
+        <p class="distribution-equation">
+          <span>₹5,000</span><i>+</i><span>₹5,000</span><i>=</i>
+          <strong>₹10,000 each month</strong>
+        </p>
+        <div class="distribution-schedule">
+          <div class="distribution-installment">
+            <span class="installment-day">01</span>
+            <span class="installment-date">Paid on the 1st</span>
+            <strong>₹5,000</strong>
+          </div>
+          <div class="distribution-installment">
+            <span class="installment-day">16</span>
+            <span class="installment-date">Paid on the 16th</span>
+            <strong>₹5,000</strong>
+          </div>
+        </div>
+        <footer class="distribution-card-foot">
+          <p>Returns are paid twice a month: once on the 1st and once on the 16th. Receive returns in two installments every month.</p>
+          <div class="distribution-term"><span>Example term</span><strong>25 months</strong></div>
+        </footer>
       </div>
     </div>
 

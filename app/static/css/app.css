@@ -2610,6 +2610,11 @@ code {
   background: rgba(0, 0, 0, 0.45);
 }
 
+.auth-distribution-card {
+  max-width: 760px;
+  margin-top: var(--space-xl);
+}
+
 .auth-terminal-head {
   display: flex;
   align-items: center;
