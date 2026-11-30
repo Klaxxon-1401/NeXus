@@ -307,10 +307,10 @@
       <span class="panel-eyebrow">25-month forecast</span>
       <h2 id="payout-forecast-title">Upcoming payout runs</h2>
     </div>
-    <span class="chip">{{ icon("clock", 13) }} 1st and 16th</span>
+    <span class="chip">{{ icon("clock", 13) }} 15th and 30th · February 28</span>
   </div>
   <p class="payout-forecast-note">
-    Withdrawal requests are reviewed in two payout runs each month, on the 1st and 16th.
+    Payouts run on the 15th and 30th (February 28). Each verified deposit waits 14 days, then joins the next payout run.
     Your own estimate is 5% per month on available wallet cash plus active position capital,
     split between both runs. Affiliate estimates use each person’s wallet cash plus active
     position capital and their level rate: {% for level in referral.by_level %}L{{ level.level }}
@@ -327,8 +327,8 @@
       <thead>
         <tr>
           <th>Month</th>
-          <th>1st payout</th>
-          <th>16th payout</th>
+          <th>15th payout</th>
+          <th>Month-end payout</th>
           <th>Month total</th>
         </tr>
       </thead>
@@ -343,9 +343,9 @@
             {% else %}<span class="payout-passed">Passed</span>{% endif %}
           </td>
           <td class="cell-amount">
-            {% if row.sixteenth_date %}
-            <strong class="amount positive">{{ row.sixteenth_total_cents|money }}</strong>
-            <small>Your capital {{ row.own_sixteenth_cents|money }} · Affiliates {{ row.affiliate_sixteenth_cents|money }}</small>
+            {% if row.second_date %}
+            <strong class="amount positive">{{ row.second_total_cents|money }}</strong>
+            <small>Your capital {{ row.own_second_cents|money }} · Affiliates {{ row.affiliate_second_cents|money }}</small>
             {% else %}<span class="payout-passed">Passed</span>{% endif %}
           </td>
           <td class="cell-amount"><strong class="amount">{{ row.month_total_cents|money }}</strong></td>

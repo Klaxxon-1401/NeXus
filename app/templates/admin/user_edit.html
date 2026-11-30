@@ -71,49 +71,87 @@
         <span class="panel-eyebrow">Payout tracking</span>
         <h2 id="admin-user-payouts-title">{{ user.full_name }}’s payouts</h2>
       </div>
-      <span class="chip">1st and 16th</span>
+      <span class="chip">15th and 30th · February 28</span>
     </div>
     <div class="stats-grid">
-      <div class="stat-card"><span class="stat-label">Completed withdrawals</span><strong class="stat-value">{{ paid_withdrawals }}</strong></div>
-      <div class="stat-card"><span class="stat-label">Awaiting payment</span><strong class="stat-value secondary">{{ pending_withdrawals }}</strong></div>
+      <div class="stat-card"><span class="stat-label">Completed withdrawals</span><strong class="stat-value">{{ completed_withdrawals|length }}</strong></div>
+      <div class="stat-card"><span class="stat-label">Awaiting payment</span><strong class="stat-value secondary">{{ pending_withdrawal_requests|length }}</strong></div>
       <div class="stat-card"><span class="stat-label">Future payout runs</span><strong class="stat-value secondary">{{ upcoming_payout_runs }}</strong></div>
       <div class="stat-card"><span class="stat-label">25-month estimate</span><strong class="stat-value">{{ forecast_total_cents|money }}</strong></div>
     </div>
     <p class="payout-forecast-note">
-      Completed withdrawals have been marked paid. Pending withdrawals still need review and payment.
-      Future runs estimate 5% monthly on this user’s available cash and active position capital,
+      Completed withdrawals have been marked paid. Pending withdrawal requests still need review and payment.
+      Verified deposits first become payout-eligible after 14 days, then enter the next 15th or month-end run. Future runs estimate 5% monthly on this user’s available cash and active position capital,
       plus each affiliate’s available cash and active position capital at their own level rate:
       {% for level in referral.by_level %}L{{ level.level }} {{ level.rate_percent }}{% if not loop.last %} · {% endif %}{% endfor %}.
     </p>
-    <div class="table-wrap payout-forecast-table-wrap">
-      <table class="data-table payout-forecast-table">
-        <thead>
-          <tr><th>Month</th><th>1st payout</th><th>16th payout</th><th>Month total</th></tr>
-        </thead>
-        <tbody>
-          {% for row in payout_forecast %}
-          <tr>
-            <td class="cell-date">{{ row.month|date("%b %Y") }}</td>
-            <td class="cell-amount">
-              {% if row.first_date %}
-              <strong class="amount positive">{{ row.first_total_cents|money }}</strong>
-              <small>Your capital {{ row.own_first_cents|money }} · Affiliates {{ row.affiliate_first_cents|money }}</small>
-              {% else %}<span class="payout-passed">Passed</span>{% endif %}
-            </td>
-            <td class="cell-amount">
-              {% if row.sixteenth_date %}
-              <strong class="amount positive">{{ row.sixteenth_total_cents|money }}</strong>
-              <small>Your capital {{ row.own_sixteenth_cents|money }} · Affiliates {{ row.affiliate_sixteenth_cents|money }}</small>
-              {% else %}<span class="payout-passed">Passed</span>{% endif %}
-            </td>
-            <td class="cell-amount"><strong class="amount">{{ row.month_total_cents|money }}</strong></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+
+    <div class="admin-payout-table-section">
+      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Paid</span><h3>Completed withdrawals</h3></div><span class="panel-count">{{ completed_withdrawals|length }}</span></div>
+      {% if completed_withdrawals %}
+      <div class="table-wrap payout-forecast-table-wrap">
+        <table class="data-table payout-forecast-table">
+          <thead><tr><th>Date paid</th><th>Reference</th><th>External reference</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for payment in completed_withdrawals %}
+            <tr>
+              <td class="cell-date">{{ (payment.settled_at or payment.created_at)|datetime }}</td>
+              <td>{{ payment.reference }}</td>
+              <td>{{ payment.external_reference or "—" }}</td>
+              <td class="cell-amount"><strong class="amount">{{ payment.amount_cents|money }}</strong></td>
+              <td><span class="status-badge status-badge--completed">Completed</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="admin-payout-empty">No completed withdrawals yet.</p>{% endif %}
+    </div>
+
+    <div class="admin-payout-table-section">
+      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Needs action</span><h3>Pending withdrawal requests</h3></div><span class="panel-count">{{ pending_withdrawal_requests|length }}</span></div>
+      {% if pending_withdrawal_requests %}
+      <div class="table-wrap payout-forecast-table-wrap">
+        <table class="data-table payout-forecast-table">
+          <thead><tr><th>Requested</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for payment in pending_withdrawal_requests %}
+            <tr>
+              <td class="cell-date">{{ payment.created_at|datetime }}</td>
+              <td>{{ payment.reference }}</td>
+              <td class="cell-amount"><strong class="amount">{{ payment.amount_cents|money }}</strong></td>
+              <td><span class="status-badge status-pending">Awaiting payment</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="admin-payout-empty">No withdrawals are waiting for payment.</p>{% endif %}
+    </div>
+
+    <div class="admin-payout-table-section">
+      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Next 25 months</span><h3>Upcoming payout estimates</h3></div><span class="panel-count">{{ upcoming_payments|length }}</span></div>
+      {% if upcoming_payments %}
+      <div class="table-wrap payout-forecast-table-wrap">
+        <table class="data-table payout-forecast-table">
+          <thead><tr><th>Payment date</th><th>Own capital</th><th>Affiliate earnings</th><th>Estimated total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for payment in upcoming_payments %}
+            <tr>
+              <td class="cell-date">{{ payment.date|date("%b %d, %Y") }} · {{ payment.run }}</td>
+              <td class="cell-amount">{{ payment.own_cents|money }}</td>
+              <td class="cell-amount">{{ payment.affiliate_cents|money }}</td>
+              <td class="cell-amount"><strong class="amount positive">{{ payment.total_cents|money }}</strong></td>
+              <td><span class="chip">Estimate</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="admin-payout-empty">No future payout runs.</p>{% endif %}
     </div>
     <p class="payout-forecast-disclaimer">
-      Estimate only. Balances stay fixed, with no compounding or future deposits and withdrawals included. This does not mark a withdrawal as paid or move money.
+      Upcoming rows are estimates only. Balances stay fixed, with no compounding or future deposits and withdrawals included. Estimates do not mark a withdrawal as paid or move money.
     </p>
   </section>
 </div>

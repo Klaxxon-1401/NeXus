@@ -292,36 +292,50 @@ def edit_user(user_id: uuid.UUID):
         own_capital_cents=summary["active_principal_cents"] + wallet_available_cents,
         referral_members=referral.members,
     )
-    paid_withdrawals = db.session.scalar(
-        select(func.count(Transaction.id)).where(
+    completed_withdrawals = list(db.session.scalars(
+        select(Transaction).where(
             Transaction.user_id == user.id,
             Transaction.tenant_id == user.tenant_id,
             Transaction.kind == "withdrawal",
             Transaction.status == "completed",
         )
-    ) or 0
-    pending_withdrawals = db.session.scalar(
-        select(func.count(Transaction.id)).where(
+        .order_by(Transaction.settled_at.desc(), Transaction.created_at.desc())
+    ).all())
+    pending_withdrawal_requests = list(db.session.scalars(
+        select(Transaction).where(
             Transaction.user_id == user.id,
             Transaction.tenant_id == user.tenant_id,
             Transaction.kind == "withdrawal",
             Transaction.status == "pending",
         )
-    ) or 0
-    upcoming_payout_runs = sum(
-        int(row["first_date"] is not None) + int(row["sixteenth_date"] is not None)
-        for row in payout_forecast
-    )
+        .order_by(Transaction.created_at.asc())
+    ).all())
+    upcoming_payments = []
+    for row in payout_forecast:
+        for label, date_key, own_key, affiliate_key, total_key in (
+            ("15th", "first_date", "own_first_cents", "affiliate_first_cents", "first_total_cents"),
+            ("Month end", "second_date", "own_second_cents", "affiliate_second_cents", "second_total_cents"),
+        ):
+            if row[date_key] is not None:
+                upcoming_payments.append(
+                    {
+                        "date": row[date_key],
+                        "run": label,
+                        "own_cents": row[own_key],
+                        "affiliate_cents": row[affiliate_key],
+                        "total_cents": row[total_key],
+                    }
+                )
 
     return render_template(
         "admin/user_edit.html",
         form=form,
         user=user,
         referral=referral,
-        payout_forecast=payout_forecast,
-        paid_withdrawals=paid_withdrawals,
-        pending_withdrawals=pending_withdrawals,
-        upcoming_payout_runs=upcoming_payout_runs,
-        forecast_total_cents=sum(row["month_total_cents"] for row in payout_forecast),
+        completed_withdrawals=completed_withdrawals,
+        pending_withdrawal_requests=pending_withdrawal_requests,
+        upcoming_payments=upcoming_payments,
+        forecast_total_cents=sum(payment["total_cents"] for payment in upcoming_payments),
+        upcoming_payout_runs=len(upcoming_payments),
         active_page="admin_users",
     )

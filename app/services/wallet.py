@@ -206,6 +206,7 @@ def request_withdrawal(
     amount_cents: int,
     network: str,
     destination_address: str,
+    idempotency_key: str | None = None,
 ) -> Transaction:
     """Reserve funds and create a pending withdrawal for review/payout."""
     _validate_amount(amount_cents, kind="withdrawal")
@@ -227,6 +228,7 @@ def request_withdrawal(
             "provider": "manual-demo",
         },
     )
+    request.idempotency_key = idempotency_key
     try:
         db.session.commit()
     except Exception:

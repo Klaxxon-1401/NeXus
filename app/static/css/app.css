@@ -3596,6 +3596,9 @@ code {
 .payout-passed { color: var(--faint); font-size: var(--text-xs); }
 .payout-forecast-disclaimer { margin-top: var(--space-md); color: var(--faint); font-size: var(--text-xs); }
 .admin-user-payouts .payout-forecast-note { margin: var(--space-md) 0 var(--space-lg); }
+.admin-payout-table-section { margin-top: var(--space-xl); }
+.admin-payout-table-section h3 { font-size: var(--text-lg); }
+.admin-payout-empty { padding: var(--space-lg); border: 1px solid var(--line); border-radius: var(--radius); color: var(--faint); font-size: var(--text-sm); }
 
 @media (max-width: 640px) {
   .payout-balance-summary { grid-template-columns: 1fr; }

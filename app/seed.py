@@ -27,6 +27,7 @@ from .services.auth import register_user
 from .services.errors import ServiceError
 from .services.investments import create_investment, credit_due_returns
 from .services.wallet import (
+    admin_confirm_withdrawal,
     demo_confirm_deposit,
     request_deposit,
     request_withdrawal,
@@ -271,6 +272,17 @@ DEMO_SAMPLE_KEYS = {
     for kind in ("deposit", "withdrawal")
 }
 
+# A small completed withdrawal history across demo accounts. These are real
+# ledger entries created through the same request and admin confirmation flow
+# used by the app, with clearly marked demo external references.
+DEMO_PAID_WITHDRAWAL_SAMPLES = (
+    ("alex@sigma.demo", (5_000, 2_500)),
+    ("maya@sigma.demo", (5_000, 2_500)),
+    ("priya@sigma.demo", (5_000, 2_500)),
+    ("jonas@sigma.demo", (5_000, 2_500)),
+    ("tessa@sigma.demo", (5_000, 2_500)),
+)
+
 
 def _demo_operations_user(tenant: Tenant) -> User | None:
     user = db.session.scalar(select(User).where(User.email == "alex@sigma.demo"))
@@ -308,6 +320,78 @@ def _create_demo_withdrawal(user: User, *, idempotency_key: str) -> Transaction:
     transaction.details = {**transaction.details, "demo_sample": True}
     db.session.commit()
     return transaction
+
+
+def _ensure_demo_paid_withdrawals() -> list[str]:
+    """Ensure demo members have a few auditable, completed payout rows."""
+    today = utc_today()
+    payout_dates = []
+    for month_offset in range(3):
+        month = add_months(today.replace(day=1), -month_offset)
+        for day in (1, 16):
+            payout_date = month.replace(day=day)
+            if payout_date < today:
+                payout_dates.append(payout_date)
+    payout_dates.sort(reverse=True)
+    payout_dates = payout_dates[:2]
+    if len(payout_dates) < 2:
+        return []
+
+    ensured: list[str] = []
+    for email, amounts in DEMO_PAID_WITHDRAWAL_SAMPLES:
+        user = db.session.scalar(select(User).where(User.email == email))
+        if user is None:
+            continue
+        local_part = email.split("@", 1)[0]
+        for slot, (amount_cents, payout_date) in enumerate(
+            zip(amounts, payout_dates), start=1
+        ):
+            marker = f"demo-paid-payout:v1:{local_part}:{slot}"
+            transaction = db.session.scalar(
+                select(Transaction).where(
+                    Transaction.tenant_id == user.tenant_id,
+                    Transaction.idempotency_key == marker,
+                )
+            )
+            created_sample = transaction is None
+            if transaction is None:
+                try:
+                    transaction = request_withdrawal(
+                        user=user,
+                        amount_cents=amount_cents,
+                        network="ethereum",
+                        destination_address=_demo_eth_address(200 + slot),
+                        idempotency_key=marker,
+                    )
+                except ServiceError:
+                    db.session.rollback()
+                    continue
+
+            was_pending = transaction.status == "pending"
+            if was_pending:
+                try:
+                    transaction = admin_confirm_withdrawal(
+                        transaction_id=transaction.id,
+                        external_tx_id=f"DEMO-PAYOUT-{local_part.upper()}-{slot}",
+                        admin_email="demo-operations@sigma.demo",
+                    )
+                except ServiceError:
+                    db.session.rollback()
+                    continue
+            if transaction.status == "completed":
+                if created_sample or was_pending:
+                    settled_at = datetime.combine(
+                        payout_date, time(hour=12), tzinfo=timezone.utc
+                    )
+                    transaction.created_at = settled_at
+                    transaction.settled_at = settled_at
+                    transaction.details = {
+                        **transaction.details,
+                        "demo_sample": True,
+                    }
+                    db.session.commit()
+                ensured.append(transaction.reference)
+    return ensured
 
 
 def ensure_demo_operations() -> dict[str, list[str]]:
@@ -366,6 +450,7 @@ def ensure_demo_operations() -> dict[str, list[str]]:
                 break
             created.append(transaction.reference)
 
+    created.extend(_ensure_demo_paid_withdrawals())
     return {"created": created}
 
 
