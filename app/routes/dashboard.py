@@ -10,6 +10,7 @@ from ..extensions import db
 from ..models import Transaction
 from ..security import login_required
 from ..services.investments import portfolio_summary
+from ..services.payout_forecast import build_payout_forecast
 from ..services.referrals import get_referral_overview
 from ..services.wallet import wallet_totals
 from ..utils import build_area_chart
@@ -24,6 +25,11 @@ def index():
     summary = portfolio_summary(user)
     referral = get_referral_overview(user)
     totals = wallet_totals(user)
+    payout_forecast = build_payout_forecast(
+        user=user,
+        own_capital_cents=summary["active_principal_cents"] + totals["available_cents"],
+        referral_members=referral.members,
+    )
 
     recent_transactions = db.session.scalars(
         select(Transaction)
@@ -62,5 +68,6 @@ def index():
         chart_labels=chart_labels,
         next_month_income=next_month_income,
         total_portfolio_value=total_portfolio_value,
+        payout_forecast=payout_forecast,
         active_page="dashboard",
     )

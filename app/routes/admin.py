@@ -11,9 +11,12 @@ from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..forms import AdminUserForm
-from ..models import Transaction, User
+from ..models import Transaction, User, Wallet
 from ..security import admin_required
 from ..services.errors import ServiceError
+from ..services.investments import portfolio_summary
+from ..services.payout_forecast import build_payout_forecast
+from ..services.referrals import get_referral_overview
 from ..utils import normalize_email, normalize_referral_code
 from ..services.wallet import (
     admin_confirm_deposit,
@@ -178,8 +181,6 @@ def reject_withdrawal(transaction_id: uuid.UUID):
 @admin_required
 def users():
     """List all users across tenants with wallet summary."""
-    from ..models import Wallet
-
     page = max(1, request.args.get("page", 1, type=int))
     per_page = 25
 
@@ -193,10 +194,28 @@ def users():
     users_with_wallets = list(
         db.session.execute(query.limit(per_page).offset((page - 1) * per_page)).all()
     )
+    user_ids = [row[0].id for row in users_with_wallets]
+    withdrawal_counts = {
+        user_id: {"paid": 0, "pending": 0}
+        for user_id in user_ids
+    }
+    if user_ids:
+        count_rows = db.session.execute(
+            select(Transaction.user_id, Transaction.status, func.count(Transaction.id))
+            .where(
+                Transaction.user_id.in_(user_ids),
+                Transaction.kind == "withdrawal",
+                Transaction.status.in_(("completed", "pending")),
+            )
+            .group_by(Transaction.user_id, Transaction.status)
+        ).all()
+        for user_id, status, count in count_rows:
+            withdrawal_counts[user_id]["paid" if status == "completed" else "pending"] = int(count)
 
     return render_template(
         "admin/users.html",
         users=users_with_wallets,
+        withdrawal_counts=withdrawal_counts,
         page=page,
         per_page=per_page,
         total=total,
@@ -262,9 +281,47 @@ def edit_user(user_id: uuid.UUID):
                 flash(f"Updated account details for {user.full_name}.", "success")
                 return redirect(url_for("admin.users"))
 
+    summary = portfolio_summary(user)
+    referral = get_referral_overview(user)
+    user_wallet = db.session.scalar(
+        select(Wallet).where(Wallet.user_id == user.id, Wallet.tenant_id == user.tenant_id)
+    )
+    wallet_available_cents = user_wallet.available_balance_cents if user_wallet else 0
+    payout_forecast = build_payout_forecast(
+        user=user,
+        own_capital_cents=summary["active_principal_cents"] + wallet_available_cents,
+        referral_members=referral.members,
+    )
+    paid_withdrawals = db.session.scalar(
+        select(func.count(Transaction.id)).where(
+            Transaction.user_id == user.id,
+            Transaction.tenant_id == user.tenant_id,
+            Transaction.kind == "withdrawal",
+            Transaction.status == "completed",
+        )
+    ) or 0
+    pending_withdrawals = db.session.scalar(
+        select(func.count(Transaction.id)).where(
+            Transaction.user_id == user.id,
+            Transaction.tenant_id == user.tenant_id,
+            Transaction.kind == "withdrawal",
+            Transaction.status == "pending",
+        )
+    ) or 0
+    upcoming_payout_runs = sum(
+        int(row["first_date"] is not None) + int(row["sixteenth_date"] is not None)
+        for row in payout_forecast
+    )
+
     return render_template(
         "admin/user_edit.html",
         form=form,
         user=user,
+        referral=referral,
+        payout_forecast=payout_forecast,
+        paid_withdrawals=paid_withdrawals,
+        pending_withdrawals=pending_withdrawals,
+        upcoming_payout_runs=upcoming_payout_runs,
+        forecast_total_cents=sum(row["month_total_cents"] for row in payout_forecast),
         active_page="admin_users",
     )

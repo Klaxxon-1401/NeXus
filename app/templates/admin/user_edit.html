@@ -64,5 +64,57 @@
       </div>
     </form>
   </section>
+
+  <section class="panel admin-user-payouts" aria-labelledby="admin-user-payouts-title">
+    <div class="panel-head">
+      <div>
+        <span class="panel-eyebrow">Payout tracking</span>
+        <h2 id="admin-user-payouts-title">{{ user.full_name }}’s payouts</h2>
+      </div>
+      <span class="chip">1st and 16th</span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><span class="stat-label">Completed withdrawals</span><strong class="stat-value">{{ paid_withdrawals }}</strong></div>
+      <div class="stat-card"><span class="stat-label">Awaiting payment</span><strong class="stat-value secondary">{{ pending_withdrawals }}</strong></div>
+      <div class="stat-card"><span class="stat-label">Future payout runs</span><strong class="stat-value secondary">{{ upcoming_payout_runs }}</strong></div>
+      <div class="stat-card"><span class="stat-label">25-month estimate</span><strong class="stat-value">{{ forecast_total_cents|money }}</strong></div>
+    </div>
+    <p class="payout-forecast-note">
+      Completed withdrawals have been marked paid. Pending withdrawals still need review and payment.
+      Future runs estimate 5% monthly on this user’s available cash and active position capital,
+      plus each affiliate’s available cash and active position capital at their own level rate:
+      {% for level in referral.by_level %}L{{ level.level }} {{ level.rate_percent }}{% if not loop.last %} · {% endif %}{% endfor %}.
+    </p>
+    <div class="table-wrap payout-forecast-table-wrap">
+      <table class="data-table payout-forecast-table">
+        <thead>
+          <tr><th>Month</th><th>1st payout</th><th>16th payout</th><th>Month total</th></tr>
+        </thead>
+        <tbody>
+          {% for row in payout_forecast %}
+          <tr>
+            <td class="cell-date">{{ row.month|date("%b %Y") }}</td>
+            <td class="cell-amount">
+              {% if row.first_date %}
+              <strong class="amount positive">{{ row.first_total_cents|money }}</strong>
+              <small>Your capital {{ row.own_first_cents|money }} · Affiliates {{ row.affiliate_first_cents|money }}</small>
+              {% else %}<span class="payout-passed">Passed</span>{% endif %}
+            </td>
+            <td class="cell-amount">
+              {% if row.sixteenth_date %}
+              <strong class="amount positive">{{ row.sixteenth_total_cents|money }}</strong>
+              <small>Your capital {{ row.own_sixteenth_cents|money }} · Affiliates {{ row.affiliate_sixteenth_cents|money }}</small>
+              {% else %}<span class="payout-passed">Passed</span>{% endif %}
+            </td>
+            <td class="cell-amount"><strong class="amount">{{ row.month_total_cents|money }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="payout-forecast-disclaimer">
+      Estimate only. Balances stay fixed, with no compounding or future deposits and withdrawals included. This does not mark a withdrawal as paid or move money.
+    </p>
+  </section>
 </div>
 {% endblock %}

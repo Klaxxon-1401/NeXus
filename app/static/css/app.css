@@ -3577,6 +3577,31 @@ code {
   gap: var(--space-xl);
 }
 
+.payout-forecast-panel { margin-top: var(--space-xl); }
+.payout-forecast-note,
+.payout-forecast-disclaimer { color: var(--muted); font-size: var(--text-sm); line-height: 1.6; }
+.payout-forecast-note { max-width: 920px; margin: calc(var(--space-md) * -1) 0 var(--space-lg); }
+.payout-balance-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-lg); }
+.payout-balance-summary > div { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: rgba(245, 243, 237, .02); }
+.payout-balance-summary span { color: var(--faint); font-size: var(--text-xs); }
+.payout-balance-summary strong { color: var(--bone); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.payout-forecast-table-wrap { border: 1px solid var(--line); border-radius: var(--radius); }
+.payout-forecast-table { min-width: 850px; }
+.payout-forecast-table th:not(:first-child),
+.payout-forecast-table td:not(:first-child) { text-align: right; }
+.payout-forecast-table td.cell-amount { font-family: var(--font-body); font-style: normal; }
+.payout-forecast-table td.cell-amount strong { display: block; }
+.payout-forecast-table td.cell-amount small { display: block; margin-top: 4px; color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
+.payout-forecast-table td:last-child .amount { color: var(--gold); }
+.payout-passed { color: var(--faint); font-size: var(--text-xs); }
+.payout-forecast-disclaimer { margin-top: var(--space-md); color: var(--faint); font-size: var(--text-xs); }
+.admin-user-payouts .payout-forecast-note { margin: var(--space-md) 0 var(--space-lg); }
+
+@media (max-width: 640px) {
+  .payout-balance-summary { grid-template-columns: 1fr; }
+  .payout-forecast-note { margin-top: 0; }
+}
+
 .dashboard-main {
   display: flex;
   flex-direction: column;

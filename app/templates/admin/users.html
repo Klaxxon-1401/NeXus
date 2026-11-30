@@ -30,6 +30,8 @@
             <th>Workspace</th>
             <th>Available balance</th>
             <th>Pending withdrawal</th>
+            <th>Completed withdrawals</th>
+            <th>Awaiting payment</th>
             <th>Joined</th>
             <th></th>
           </tr>
@@ -66,6 +68,8 @@
               <span style="color: var(--faint);">$0.00</span>
               {% endif %}
             </td>
+            <td>{{ withdrawal_counts.get(user.id, {}).get("paid", 0) }}</td>
+            <td>{{ withdrawal_counts.get(user.id, {}).get("pending", 0) }}</td>
             <td style="font-size: var(--text-xs); color: var(--muted);">{{ user.created_at.strftime("%Y-%m-%d") }}</td>
             <td><a class="button button-secondary button-sm" href="{{ url_for('admin.edit_user', user_id=user.id) }}">Edit</a></td>
           </tr>
