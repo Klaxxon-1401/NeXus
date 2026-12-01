@@ -9,7 +9,7 @@
   <div class="page-head-copy">
     <span class="eyebrow"><span class="eyebrow-line"></span> Wallet / USD</span>
     <h1>Your balance,<br><em>made clear.</em></h1>
-    <p>Ask to add or withdraw funds. An admin checks transfers outside this site before updating your demo balance.</p>
+    <p>Verified deposits get a 1% wallet bonus and add $0.30 each day. A 1% fee is added to each withdrawal.</p>
   </div>
   <div class="page-actions">
     <a class="button button-secondary" href="#deposit">{{ icon("download", 16) }} Deposit</a>
@@ -48,7 +48,7 @@
           <span class="panel-eyebrow">Add funds</span>
           <h2>Deposit funds</h2>
         </div>
-        <span class="chip">{{ icon("download", 13) }} Pending verification</span>
+        <span class="chip">{{ icon("download", 13) }} 1% bonus after verification</span>
       </div>
 
       <div class="flow-note">
@@ -58,6 +58,7 @@
         <span class="flow-line" aria-hidden="true"></span>
         <span class="flow-step"><i>03</i> Admin checks the transfer</span>
       </div>
+      <p class="panel-note">After verification, 1% of the deposit is added to your wallet immediately. Each verified deposit then adds $0.30 per day.</p>
 
       <form class="auth-form deposit-form" method="post" action="{{ url_for('wallet.deposit') }}" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -111,19 +112,19 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-split">
           <div class="amount-field">
-            <label class="field-label" for="{{ withdrawal_form.amount.id }}">Amount (USD)</label>
+            <label class="field-label" for="{{ withdrawal_form.amount.id }}">Amount to receive (USD)</label>
             <div class="amount-input-wrap">
               <span>$</span>
               {{ withdrawal_form.amount(class="field-input", placeholder="500.00", inputmode="decimal", data_amount_input="withdraw") }}
-              <button type="button" class="amount-max" data-fill-max="{{ totals.available_cents }}" data-amount-target="withdraw">Max</button>
+              <button type="button" class="amount-max" data-fill-max="{{ withdrawal_max_net_cents }}" data-amount-target="withdraw">Max</button>
             </div>
             {% for error in withdrawal_form.amount.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
-            <p class="field-hint">{{ totals.available_cents|money }} available after reserved funds.</p>
+            <p class="field-hint">A 1% fee is added to your request. {{ totals.available_cents|money }} is available for the payout and fee.</p>
           </div>
           {{ field(withdrawal_form.network, label="Network") }}
         </div>
 
-        {{ field(withdrawal_form.destination_address, label="Where to send it", placeholder="0x…", autocomplete="off", hint="Double-check this address. The admin will review the request.") }}
+        {{ field(withdrawal_form.destination_address, label="Where to send it", placeholder="0x…", autocomplete="off", hint="Double-check this address. The admin will review the request and send the net amount.") }}
 
         {{ field(withdrawal_form.acknowledge) }}
 
@@ -166,8 +167,9 @@
           <div class="request-main">
             <span class="ledger-icon ledger-icon-withdrawal">{{ icon("send", 18) }}</span>
             <div>
-              <strong>Withdrawal · {{ transaction.amount_cents|money }}</strong>
+              <strong>Withdrawal · receive {{ transaction.details.get("requested_net_cents", transaction.amount_cents)|money }}</strong>
               <p>{{ networks.get(transaction.details.network, transaction.details.network) }} → {{ transaction.details.destination_address|mask_address }}</p>
+              <p>1% fee {{ transaction.details.get("service_fee_cents", 0)|money }} · total reserved {{ transaction.amount_cents|money }}</p>
               <span class="request-ref">{{ transaction.reference }}</span>
             </div>
           </div>

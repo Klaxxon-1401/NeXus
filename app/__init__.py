@@ -95,6 +95,13 @@ def _register_hooks(app: Flask) -> None:
 
     app.before_request(load_logged_in_user)
 
+    @app.before_request
+    def accrue_deposit_growth():
+        if g.get("user") is not None:
+            from .services.wallet import credit_due_deposit_growth
+
+            credit_due_deposit_growth(user=g.user)
+
     @app.after_request
     def security_headers(response):
         return add_security_headers(response)

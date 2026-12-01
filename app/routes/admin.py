@@ -10,19 +10,20 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
+from ..constants import DEPOSIT_BONUS_BPS
 from ..forms import AdminUserForm
 from ..models import Transaction, User, Wallet
 from ..security import admin_required
 from ..services.errors import ServiceError
-from ..services.investments import portfolio_summary
 from ..services.payout_forecast import build_payout_forecast
 from ..services.referrals import get_referral_overview
-from ..utils import normalize_email, normalize_referral_code
+from ..utils import basis_points, normalize_email, normalize_referral_code
 from ..services.wallet import (
     admin_confirm_deposit,
     admin_confirm_withdrawal,
     admin_reject_deposit,
     admin_reject_withdrawal,
+    credit_due_deposit_growth,
 )
 
 if TYPE_CHECKING:
@@ -109,8 +110,9 @@ def approve_deposit(transaction_id: uuid.UUID):
     except ServiceError as exc:
         flash(exc.message, "error")
     else:
+        bonus_cents = basis_points(transaction.amount_cents, DEPOSIT_BONUS_BPS)
         flash(
-            f"Deposit {transaction.reference} (${transaction.amount_cents / 100:,.2f}) approved and credited to {transaction.user.full_name}.",
+            f"Deposit {transaction.reference} (${transaction.amount_cents / 100:,.2f}) approved. A ${bonus_cents / 100:,.2f} 1% bonus was added to {transaction.user.full_name}’s wallet.",
             "success",
         )
     return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
@@ -150,8 +152,10 @@ def approve_withdrawal(transaction_id: uuid.UUID):
     except ServiceError as exc:
         flash(exc.message, "error")
         return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
+    net_cents = transaction.details.get("requested_net_cents", transaction.amount_cents)
+    fee_cents = transaction.details.get("service_fee_cents", 0)
     flash(
-        f"Withdrawal {transaction.reference} (${transaction.amount_cents / 100:,.2f}) marked sent for {transaction.user.full_name}. External TX: {external_tx_id}",
+        f"Withdrawal {transaction.reference} marked sent: ${net_cents / 100:,.2f} to {transaction.user.full_name}; ${fee_cents / 100:,.2f} service fee. External TX: {external_tx_id}",
         "success",
     )
 
@@ -281,17 +285,9 @@ def edit_user(user_id: uuid.UUID):
                 flash(f"Updated account details for {user.full_name}.", "success")
                 return redirect(url_for("admin.users"))
 
-    summary = portfolio_summary(user)
+    credit_due_deposit_growth(user=user)
     referral = get_referral_overview(user)
-    user_wallet = db.session.scalar(
-        select(Wallet).where(Wallet.user_id == user.id, Wallet.tenant_id == user.tenant_id)
-    )
-    wallet_available_cents = user_wallet.available_balance_cents if user_wallet else 0
-    payout_forecast = build_payout_forecast(
-        user=user,
-        own_capital_cents=summary["active_principal_cents"] + wallet_available_cents,
-        referral_members=referral.members,
-    )
+    payout_forecast = build_payout_forecast(user=user)
     completed_withdrawals = list(db.session.scalars(
         select(Transaction).where(
             Transaction.user_id == user.id,
@@ -312,18 +308,18 @@ def edit_user(user_id: uuid.UUID):
     ).all())
     upcoming_payments = []
     for row in payout_forecast:
-        for label, date_key, own_key, affiliate_key, total_key in (
-            ("15th", "first_date", "own_first_cents", "affiliate_first_cents", "first_total_cents"),
-            ("Month end", "second_date", "own_second_cents", "affiliate_second_cents", "second_total_cents"),
+        for label, date_key, total_key in (
+            ("5th", "first_date", "first_total_cents"),
+            ("20th", "second_date", "second_total_cents"),
         ):
             if row[date_key] is not None:
                 upcoming_payments.append(
                     {
                         "date": row[date_key],
                         "run": label,
-                        "own_cents": row[own_key],
-                        "affiliate_cents": row[affiliate_key],
                         "total_cents": row[total_key],
+                        "daily_credit_cents": row["daily_credit_cents"],
+                        "deposit_count": row["deposit_count"],
                     }
                 )
 

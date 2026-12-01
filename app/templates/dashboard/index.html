@@ -307,15 +307,14 @@
       <span class="panel-eyebrow">25-month forecast</span>
       <h2 id="payout-forecast-title">Upcoming payout runs</h2>
     </div>
-    <span class="chip">{{ icon("clock", 13) }} 15th and 30th · February 28</span>
+    <span class="chip">{{ icon("clock", 13) }} 5th and 20th</span>
   </div>
   <p class="payout-forecast-note">
-    Payouts run on the 15th and 30th (February 28). Each verified deposit waits 14 days, then joins the next payout run.
-    Your own estimate is 5% per month on available wallet cash plus active position capital,
-    split between both runs. Affiliate estimates use each person’s wallet cash plus active
-    position capital and their level rate: {% for level in referral.by_level %}L{{ level.level }}
+    Each verified deposit gets a 1% bonus and adds $0.30 to your wallet each day.
+    The table estimates daily credits through the 5th and 20th. Affiliate commissions are
+    credited when someone in your tree invests; the current rates are {% for level in referral.by_level %}L{{ level.level }}
     {{ level.rate_percent }}{% if not loop.last %} · {% endif %}{% endfor %}.
-    Each affiliate is calculated separately at their own tree level; these rates are not added together on your balance.
+    Each level's commission is calculated on the new position amount.
   </p>
   <div class="payout-balance-summary">
     <div><span>Wallet cash available</span><strong>{{ totals.available_cents|money }}</strong></div>
@@ -327,8 +326,8 @@
       <thead>
         <tr>
           <th>Month</th>
-          <th>15th payout</th>
-          <th>Month-end payout</th>
+          <th>5th estimate</th>
+          <th>20th estimate</th>
           <th>Month total</th>
         </tr>
       </thead>
@@ -339,13 +338,13 @@
           <td class="cell-amount">
             {% if row.first_date %}
             <strong class="amount positive">{{ row.first_total_cents|money }}</strong>
-            <small>Your capital {{ row.own_first_cents|money }} · Affiliates {{ row.affiliate_first_cents|money }}</small>
+            <small>{{ row.deposit_count }} verified deposit{% if row.deposit_count != 1 %}s{% endif %} · {{ row.daily_credit_cents|money }} per day</small>
             {% else %}<span class="payout-passed">Passed</span>{% endif %}
           </td>
           <td class="cell-amount">
             {% if row.second_date %}
             <strong class="amount positive">{{ row.second_total_cents|money }}</strong>
-            <small>Your capital {{ row.own_second_cents|money }} · Affiliates {{ row.affiliate_second_cents|money }}</small>
+            <small>{{ row.deposit_count }} verified deposit{% if row.deposit_count != 1 %}s{% endif %} · {{ row.daily_credit_cents|money }} per day</small>
             {% else %}<span class="payout-passed">Passed</span>{% endif %}
           </td>
           <td class="cell-amount"><strong class="amount">{{ row.month_total_cents|money }}</strong></td>
@@ -355,7 +354,7 @@
     </table>
   </div>
   <p class="payout-forecast-disclaimer">
-    Estimate only: balances stay fixed for this forecast, with no compounding or future deposits/withdrawals included. This forecast does not credit funds or request a withdrawal; an admin still reviews withdrawals.
+    Daily credits are posted to your wallet when you next open the site. The table assumes no future deposits. Withdrawal requests include a 1% service fee and are still reviewed by an admin.
   </p>
 </section>
 {% endblock %}

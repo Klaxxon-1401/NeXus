@@ -6,6 +6,7 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from sqlalchemy import select
 
 from ..extensions import db, limiter
+from ..constants import WITHDRAWAL_FEE_BPS
 from ..forms import DepositForm, WithdrawalForm
 from ..models import Transaction, User
 from ..security import login_required
@@ -27,8 +28,14 @@ def _wallet_context(
     pending_deposits = _query_transactions(g.user, kind="deposit")
     pending_withdrawals = _query_transactions(g.user, kind="withdrawal")
     recent = _query_transactions(g.user, kind=None, pending=False)
+    totals = wallet_totals(g.user)
+    withdrawal_max_net_cents = min(
+        totals["available_cents"] * 10_000 // (10_000 + WITHDRAWAL_FEE_BPS),
+        current_app.config["WITHDRAWAL_MAX_CENTS"] * 10_000 // (10_000 + WITHDRAWAL_FEE_BPS),
+    )
     return {
-        "totals": wallet_totals(g.user),
+        "totals": totals,
+        "withdrawal_max_net_cents": withdrawal_max_net_cents,
         "deposit_form": deposit_form or DepositForm(),
         "withdrawal_form": withdrawal_form or WithdrawalForm(),
         "deposit_addresses": current_app.config["DEPOSIT_ADDRESSES"],
@@ -109,7 +116,7 @@ def withdraw():
             flash(exc.message, "error")
         else:
             flash(
-                "Withdrawal requested. The amount is reserved until review completes.",
+                f"Withdrawal requested. A 1% fee is included in the wallet hold; the admin will send ${form.amount.cents / 100:,.2f} after review.",
                 "success",
             )
             return redirect(url_for("wallet.index"))

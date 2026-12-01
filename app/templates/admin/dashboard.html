@@ -10,7 +10,7 @@
     <div class="page-head-copy">
       <span class="eyebrow">{{ icon("shield", 16) }} Admin panel</span>
       <h1>Deposit and withdrawal requests</h1>
-      <p>Check transfers outside this site. Confirm deposits after they arrive; confirm withdrawals after you send them.</p>
+      <p>Confirm deposits after they arrive. A 1% bonus and daily $0.30 per deposit start at verification. Withdrawals include a 1% service fee.</p>
     </div>
     <div class="page-actions">
       <a class="button button-secondary" href="{{ url_for('admin.users') }}">{{ icon("users", 16) }} All users</a>
@@ -88,7 +88,10 @@
             <td>
               <span class="tenant-badge">{{ tx.user.tenant.name }}</span>
             </td>
-            <td><span class="amount positive">${{ "{:,.2f}".format(tx.amount_cents / 100) }}</span></td>
+            <td>
+              <span class="amount positive">${{ "{:,.2f}".format(tx.amount_cents / 100) }}</span>
+              <br><small>1% bonus: ${{ "{:,.2f}".format((tx.amount_cents * 100 + 5000) // 10000 / 100) }} · then $0.30/day</small>
+            </td>
             <td><span class="network-badge">{{ tx.details.network|default("—")|title }}</span></td>
             <td>
               <code style="font-size: var(--text-xs); color: var(--muted);">{{ tx.details.source_address|default("—") }}</code>
@@ -108,7 +111,7 @@
               <div class="withdrawal-actions">
                 <form method="post" action="{{ url_for('admin.approve_deposit', transaction_id=tx.id, tenant_id=selected_tenant_id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Confirm received &amp; credit</button>
+                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Verify + credit bonus</button>
                 </form>
                 <form method="post" action="{{ url_for('admin.reject_deposit', transaction_id=tx.id, tenant_id=selected_tenant_id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -143,7 +146,9 @@
             <th>Reference</th>
             <th>User</th>
             <th>Workspace</th>
-            <th>Amount</th>
+            <th>Net to send</th>
+            <th>Fee</th>
+            <th>Total reserved</th>
             <th>Network</th>
             <th>Destination</th>
             <th>Created</th>
@@ -161,7 +166,9 @@
             <td>
               <span class="tenant-badge">{{ tx.user.tenant.name }}</span>
             </td>
-            <td><span class="amount negative">${{ "{:,.2f}".format(tx.amount_cents / 100) }}</span></td>
+            <td><span class="amount negative">${{ "{:,.2f}".format(tx.details.get("requested_net_cents", tx.amount_cents) / 100) }}</span></td>
+            <td>${{ "{:,.2f}".format(tx.details.get("service_fee_cents", 0) / 100) }}</td>
+            <td>${{ "{:,.2f}".format(tx.amount_cents / 100) }}</td>
             <td><span class="network-badge">{{ tx.details.network|default("—")|title }}</span></td>
             <td>
               <code style="font-size: var(--text-xs); color: var(--muted);">{{ tx.details.destination_address|default("—") }}</code>
@@ -175,11 +182,11 @@
                     type="text"
                     name="external_transaction_id"
                     class="external-tx-input"
-                    placeholder="Payout TX ID (required)"
+                    placeholder="External TX ID for net payout"
                     required
                     aria-label="External transaction ID"
                   >
-                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Confirm sent</button>
+                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Confirm net sent</button>
                 </form>
                 <form method="post" action="{{ url_for('admin.reject_withdrawal', transaction_id=tx.id, tenant_id=selected_tenant_id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -122,10 +122,10 @@ outage does not silently skip instalments.
 
 ```mermaid
 flowchart RL
-    I[Investor] -->|L1 2.25%| A[Direct referrer]
-    A -->|L2 1.25%| B[Their referrer]
-    B -->|L3 0.75%| C[Third degree]
-    C -->|L4 0.50%| D[Fourth degree]
+    I[Investor] -->|L1 2%| A[Direct referrer]
+    A -->|L2 1%| B[Their referrer]
+    B -->|L3 0.5%| C[Third degree]
+    C -->|L4 0.25%| D[Fourth degree]
     D -->|L5 0.25%| E[Fifth degree]
     E -.->|stop| X[No level 6]
 ```

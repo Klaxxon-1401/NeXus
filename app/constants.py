@@ -62,12 +62,23 @@ PLAN_CHOICES = [(plan.code, plan.name) for plan in PLANS.values()]
 
 
 # --------------------------------------------------------------------------
+# Deposit and withdrawal economics
+# --------------------------------------------------------------------------
+# A verified deposit gets a one-time wallet bonus, then $0.30 per deposit per
+# day. Withdrawals are requested as a net payout; the 1% fee is added to the
+# amount held from the wallet.
+DEPOSIT_BONUS_BPS = 100
+DAILY_GROWTH_CENTS_PER_DEPOSIT = 30
+WITHDRAWAL_FEE_BPS = 100
+PAYOUT_RUN_DAYS = (5, 20)
+
+
 # Referral commission schedule
 # --------------------------------------------------------------------------
 # Level 1 = the investor's direct referrer; level 2 = that person's referrer,
 # and so on. Each entry is a percentage of the *investor's principal* expressed
 # in basis points. The tree stops after five levels.
-REFERRAL_RATES_BPS: tuple[int, ...] = (225, 125, 75, 50, 25)
+REFERRAL_RATES_BPS: tuple[int, ...] = (200, 100, 50, 25, 25)
 
 REFERRAL_LEVELS = tuple(
     {

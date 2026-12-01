@@ -89,8 +89,8 @@ def pay_commissions_for_investment(investor: User, investment: Investment) -> li
 
         commission = round_half_up(principal_cents × rate_bps / 10_000)
 
-    For a $10,000 investment the payouts are $225.00, $125.00, $75.00,
-    $50.00 and $25.00 for levels one through five. Commissions in this
+    For a $10,000 investment the payouts are $200.00, $100.00, $50.00,
+    $25.00 and $25.00 for levels one through five. Commissions in this
     prototype are platform-funded and do not reduce the investor's principal.
     The parent investment transaction and every payout are committed together
     by the investment service.

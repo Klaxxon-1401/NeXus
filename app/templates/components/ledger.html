@@ -27,11 +27,11 @@
   <span class="ledger-icon ledger-icon-{{ transaction.kind }}">{{ kind_icon(transaction.kind) }}</span>
   <div class="ledger-main">
     <div class="ledger-title">
-      <strong>{% if transaction.kind == "investment" %}Position allocation{% elif transaction.kind == "return" %}Position distribution credit{% else %}{{ transaction.description }}{% endif %}</strong>
+      <strong>{% if transaction.kind == "investment" %}Position allocation{% elif transaction.details.get("credit_type") == "deposit_bonus" %}Deposit bonus{% elif transaction.details.get("credit_type") == "daily_deposit_growth" %}Daily deposit growth{% elif transaction.kind == "return" %}Position distribution credit{% else %}{{ transaction.description }}{% endif %}</strong>
       {{ status_badge(transaction.status) }}
     </div>
     <div class="ledger-meta">
-      <span>{{ kind_label(transaction.kind) }}</span>
+      <span>{% if transaction.details.get("credit_type") == "deposit_bonus" %}Deposit bonus{% elif transaction.details.get("credit_type") == "daily_deposit_growth" %}Daily deposit growth{% else %}{{ kind_label(transaction.kind) }}{% endif %}</span>
       <i>·</i>
       <span>{{ transaction.created_at|date("%b %d, %Y") }}</span>
       <i>·</i>
@@ -40,6 +40,9 @@
   </div>
   <div class="ledger-side">
     {{ signed_amount(transaction) }}
+    {% if transaction.kind == "withdrawal" and transaction.details.get("requested_net_cents") is not none %}
+      <span class="ledger-balance">Net payout {{ transaction.details.requested_net_cents|money }} · fee {{ transaction.details.service_fee_cents|money }}</span>
+    {% endif %}
     {% if show_balance and transaction.balance_after_cents is not none %}
       <span class="ledger-balance">Balance {{ transaction.balance_after_cents|money }}</span>
     {% endif %}

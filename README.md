@@ -19,9 +19,12 @@ real money.
 - Multi-tenant data isolation by workspace.
 - Wallet deposit and withdrawal workflows with pending, completed, rejected,
   and refund states.
+- Verified deposits receive a 1% wallet bonus, then accrue $0.30 per deposit
+  per day. Withdrawals include a 1% service fee and payout runs are scheduled
+  for the 5th and 20th.
 - Three illustrative plans with monthly return schedules and maturity.
 - A scheduler entry point that catches up due monthly returns idempotently.
-- Five-level referral commissions: **2.25% / 1.25% / 0.75% / 0.50% / 0.25%**.
+- Five-level referral commissions: **2% / 1% / 0.5% / 0.25% / 0.25%**.
 - Immutable transaction ledger, referral commission audit table, and activity
   filters with pagination.
 - Security baseline: scrypt password hashing, signed HTTP-only sessions, CSRF,
@@ -270,12 +273,12 @@ commission_cents = basis_points(principal_cents, level_rate_bps)
 
 | Level | Relationship | Rate | $10,000 position |
 | --- | --- | --- | --- |
-| 1 | Direct referrer | 2.25% | $225.00 |
-| 2 | Their referrer | 1.25% | $125.00 |
-| 3 | Third degree | 0.75% | $75.00 |
-| 4 | Fourth degree | 0.50% | $50.00 |
+| 1 | Direct referrer | 2% | $200.00 |
+| 2 | Their referrer | 1% | $100.00 |
+| 3 | Third degree | 0.5% | $50.00 |
+| 4 | Fourth degree | 0.25% | $25.00 |
 | 5 | Fifth degree | 0.25% | $25.00 |
-| | **Total** | **5.00%** | **$500.00** |
+| | **Total** | **4.00%** | **$400.00** |
 
 The platform funds commissions; the investor's principal is not reduced. The
 service walks `referrals` edges upward with cycle protection and a hard

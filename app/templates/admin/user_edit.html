@@ -71,7 +71,7 @@
         <span class="panel-eyebrow">Payout tracking</span>
         <h2 id="admin-user-payouts-title">{{ user.full_name }}’s payouts</h2>
       </div>
-      <span class="chip">15th and 30th · February 28</span>
+      <span class="chip">5th and 20th</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card"><span class="stat-label">Completed withdrawals</span><strong class="stat-value">{{ completed_withdrawals|length }}</strong></div>
@@ -81,8 +81,8 @@
     </div>
     <p class="payout-forecast-note">
       Completed withdrawals have been marked paid. Pending withdrawal requests still need review and payment.
-      Verified deposits first become payout-eligible after 14 days, then enter the next 15th or month-end run. Future runs estimate 5% monthly on this user’s available cash and active position capital,
-      plus each affiliate’s available cash and active position capital at their own level rate:
+      Each verified deposit gets a 1% bonus immediately and adds $0.30 to this user’s wallet each day.
+      The forecast groups those daily credits through the 5th and 20th. Affiliate commissions are credited when an affiliate invests, at these rates:
       {% for level in referral.by_level %}L{{ level.level }} {{ level.rate_percent }}{% if not loop.last %} · {% endif %}{% endfor %}.
     </p>
 
@@ -91,14 +91,16 @@
       {% if completed_withdrawals %}
       <div class="table-wrap payout-forecast-table-wrap">
         <table class="data-table payout-forecast-table">
-          <thead><tr><th>Date paid</th><th>Reference</th><th>External reference</th><th>Amount</th><th>Status</th></tr></thead>
+          <thead><tr><th>Date paid</th><th>Reference</th><th>External reference</th><th>Net sent</th><th>1% fee</th><th>Wallet debit</th><th>Status</th></tr></thead>
           <tbody>
             {% for payment in completed_withdrawals %}
             <tr>
               <td class="cell-date">{{ (payment.settled_at or payment.created_at)|datetime }}</td>
               <td>{{ payment.reference }}</td>
               <td>{{ payment.external_reference or "—" }}</td>
-              <td class="cell-amount"><strong class="amount">{{ payment.amount_cents|money }}</strong></td>
+              <td class="cell-amount"><strong class="amount">{{ payment.details.get("sent_net_cents", payment.details.get("requested_net_cents", payment.amount_cents))|money }}</strong></td>
+              <td class="cell-amount">{{ payment.details.get("service_fee_cents", 0)|money }}</td>
+              <td class="cell-amount">{{ payment.amount_cents|money }}</td>
               <td><span class="status-badge status-badge--completed">Completed</span></td>
             </tr>
             {% endfor %}
@@ -113,13 +115,15 @@
       {% if pending_withdrawal_requests %}
       <div class="table-wrap payout-forecast-table-wrap">
         <table class="data-table payout-forecast-table">
-          <thead><tr><th>Requested</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead>
+          <thead><tr><th>Requested</th><th>Reference</th><th>Net payout</th><th>1% fee</th><th>Total reserved</th><th>Status</th></tr></thead>
           <tbody>
             {% for payment in pending_withdrawal_requests %}
             <tr>
               <td class="cell-date">{{ payment.created_at|datetime }}</td>
               <td>{{ payment.reference }}</td>
-              <td class="cell-amount"><strong class="amount">{{ payment.amount_cents|money }}</strong></td>
+              <td class="cell-amount"><strong class="amount">{{ payment.details.get("requested_net_cents", payment.amount_cents)|money }}</strong></td>
+              <td class="cell-amount">{{ payment.details.get("service_fee_cents", 0)|money }}</td>
+              <td class="cell-amount">{{ payment.amount_cents|money }}</td>
               <td><span class="status-badge status-pending">Awaiting payment</span></td>
             </tr>
             {% endfor %}
@@ -130,17 +134,17 @@
     </div>
 
     <div class="admin-payout-table-section">
-      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Next 25 months</span><h3>Upcoming payout estimates</h3></div><span class="panel-count">{{ upcoming_payments|length }}</span></div>
+      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Next 25 months</span><h3>Upcoming wallet growth</h3></div><span class="panel-count">{{ upcoming_payments|length }}</span></div>
       {% if upcoming_payments %}
       <div class="table-wrap payout-forecast-table-wrap">
         <table class="data-table payout-forecast-table">
-          <thead><tr><th>Payment date</th><th>Own capital</th><th>Affiliate earnings</th><th>Estimated total</th><th>Status</th></tr></thead>
+          <thead><tr><th>Wallet credit date</th><th>Verified deposits</th><th>Daily growth rate</th><th>Estimated credits before date</th><th>Status</th></tr></thead>
           <tbody>
             {% for payment in upcoming_payments %}
             <tr>
               <td class="cell-date">{{ payment.date|date("%b %d, %Y") }} · {{ payment.run }}</td>
-              <td class="cell-amount">{{ payment.own_cents|money }}</td>
-              <td class="cell-amount">{{ payment.affiliate_cents|money }}</td>
+              <td class="cell-amount">{{ payment.deposit_count }}</td>
+              <td class="cell-amount">{{ payment.daily_credit_cents|money }} / day</td>
               <td class="cell-amount"><strong class="amount positive">{{ payment.total_cents|money }}</strong></td>
               <td><span class="chip">Estimate</span></td>
             </tr>
@@ -151,7 +155,7 @@
       {% else %}<p class="admin-payout-empty">No future payout runs.</p>{% endif %}
     </div>
     <p class="payout-forecast-disclaimer">
-      Upcoming rows are estimates only. Balances stay fixed, with no compounding or future deposits and withdrawals included. Estimates do not mark a withdrawal as paid or move money.
+      Daily credits are applied to the wallet when the account is next opened. The forecast assumes no new deposits and does not estimate future affiliate investments or mark external withdrawals as paid.
     </p>
   </section>
 </div>

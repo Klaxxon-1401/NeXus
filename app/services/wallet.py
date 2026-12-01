@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 from flask import current_app
@@ -10,7 +11,12 @@ from sqlalchemy import select
 
 from ..extensions import db
 from ..models import Transaction, User, Wallet, utcnow
-from ..utils import basis_points, mask_wallet_address
+from ..constants import (
+    DAILY_GROWTH_CENTS_PER_DEPOSIT,
+    DEPOSIT_BONUS_BPS,
+    WITHDRAWAL_FEE_BPS,
+)
+from ..utils import basis_points, mask_wallet_address, utc_today
 from . import ledger
 from .errors import ServiceError
 from .payments import (
@@ -130,9 +136,29 @@ def demo_confirm_deposit(*, user: User, transaction_id: uuid.UUID) -> Transactio
     # transition in production. DEMO_MODE makes the shortcut explicit.
     request.status = "completed"
     request.settled_at = utcnow()
-    request.details = {**request.details, "confirmed_by": "demo-simulation"}
+    request.details = {
+        **request.details,
+        "confirmed_by": "demo-simulation",
+        "daily_growth_enabled": True,
+        "daily_growth_starts_on": request.settled_at.date().isoformat(),
+    }
     wallet.available_balance_cents += request.amount_cents
     request.balance_after_cents = wallet.available_balance_cents
+    bonus_cents = basis_points(request.amount_cents, DEPOSIT_BONUS_BPS)
+    if bonus_cents:
+        ledger.credit(
+            wallet=wallet,
+            amount_cents=bonus_cents,
+            kind="return",
+            description="1% verified deposit bonus",
+            details={
+                "credit_type": "deposit_bonus",
+                "deposit_id": str(request.id),
+                "deposit_reference": request.reference,
+                "rate_bps": DEPOSIT_BONUS_BPS,
+            },
+            idempotency_key=f"deposit-bonus:{request.id}",
+        )
     try:
         db.session.commit()
     except Exception:
@@ -167,7 +193,24 @@ def admin_confirm_deposit(*, transaction_id: uuid.UUID, admin_email: str) -> Tra
         **request.details,
         "review": "received_and_credited",
         "reviewed_by": f"admin:{admin_email}",
+        "daily_growth_enabled": True,
+        "daily_growth_starts_on": request.settled_at.date().isoformat(),
     }
+    bonus_cents = basis_points(request.amount_cents, DEPOSIT_BONUS_BPS)
+    if bonus_cents:
+        ledger.credit(
+            wallet=wallet,
+            amount_cents=bonus_cents,
+            kind="return",
+            description="1% verified deposit bonus",
+            details={
+                "credit_type": "deposit_bonus",
+                "deposit_id": str(request.id),
+                "deposit_reference": request.reference,
+                "rate_bps": DEPOSIT_BONUS_BPS,
+            },
+            idempotency_key=f"deposit-bonus:{request.id}",
+        )
     try:
         db.session.commit()
     except Exception:
@@ -208,22 +251,29 @@ def request_withdrawal(
     destination_address: str,
     idempotency_key: str | None = None,
 ) -> Transaction:
-    """Reserve funds and create a pending withdrawal for review/payout."""
+    """Reserve net payout plus the 1% service fee for review and payment."""
     _validate_amount(amount_cents, kind="withdrawal")
+    fee_cents = basis_points(amount_cents, WITHDRAWAL_FEE_BPS)
+    debit_cents = amount_cents + fee_cents
+    if debit_cents > current_app.config["WITHDRAWAL_MAX_CENTS"]:
+        raise ServiceError("The requested payout plus service fee exceeds the withdrawal limit.")
     network = validate_network(network)
     destination_address = validate_destination_address(destination_address, network)
 
     wallet = _user_wallet(user)
-    if wallet.available_balance_cents < amount_cents:
+    if wallet.available_balance_cents < debit_cents:
         raise ServiceError("Your available balance is too low for this withdrawal.")
 
     request = ledger.reserve_pending_withdrawal(
         wallet=wallet,
-        amount_cents=amount_cents,
+        amount_cents=debit_cents,
         description=f"Withdrawal to {mask_wallet_address(destination_address)}",
         details={
             "network": network,
             "destination_address": destination_address,
+            "requested_net_cents": amount_cents,
+            "service_fee_cents": fee_cents,
+            "service_fee_bps": WITHDRAWAL_FEE_BPS,
             "review": "pending",
             "provider": "manual-demo",
         },
@@ -305,6 +355,7 @@ def admin_confirm_withdrawal(
     request.details = {
         **request.details,
         "external_transaction_id": external_tx_id,
+        "sent_net_cents": request.details.get("requested_net_cents", request.amount_cents),
         "review": "sent_and_confirmed",
         "reviewed_by": f"admin:{admin_email}",
     }
@@ -383,6 +434,99 @@ def admin_reject_withdrawal(
         db.session.rollback()
         raise
     return request
+
+
+def credit_due_deposit_growth(
+    *, user: User, as_of: date | None = None
+) -> dict[str, int]:
+    """Credit missed daily growth once per verified deposit and calendar day.
+
+    The web app calls this when an authenticated account is opened, catching
+    up any days while the service was idle. The idempotency key makes repeated
+    requests safe; one ledger credit records that day's amount for the user's
+    verified deposits.
+    """
+    today = as_of or utc_today()
+    deposits = list(
+        db.session.scalars(
+            select(Transaction)
+            .where(
+                Transaction.tenant_id == user.tenant_id,
+                Transaction.user_id == user.id,
+                Transaction.kind == "deposit",
+                Transaction.status == "completed",
+            )
+            .order_by(Transaction.settled_at.asc(), Transaction.created_at.asc())
+        ).all()
+    )
+    growth_deposits: list[tuple[Transaction, date]] = []
+    for deposit in deposits:
+        if not deposit.details.get("daily_growth_enabled"):
+            continue
+        settled_at = deposit.settled_at or deposit.created_at
+        if settled_at is None:
+            continue
+        raw_start = deposit.details.get("daily_growth_starts_on")
+        start_on = date.fromisoformat(raw_start) if raw_start else settled_at.date() + timedelta(days=1)
+        if start_on <= today:
+            growth_deposits.append((deposit, start_on))
+    if not growth_deposits:
+        return {"credited_days": 0, "credited_cents": 0}
+
+    prefix = f"daily-deposit-growth:{user.id}:"
+    wallet = _user_wallet(user)
+    latest = db.session.scalar(
+        select(Transaction)
+        .where(
+            Transaction.tenant_id == user.tenant_id,
+            Transaction.user_id == user.id,
+            Transaction.idempotency_key.like(f"{prefix}%"),
+        )
+        .order_by(Transaction.settled_at.desc())
+        .limit(1)
+    )
+    latest_date = latest.settled_at.date() if latest and latest.settled_at else None
+    start_date = (
+        latest_date + timedelta(days=1)
+        if latest_date
+        else min(start_on for _, start_on in growth_deposits)
+    )
+
+    credited_days = 0
+    credited_cents = 0
+    accrual_date = start_date
+    while accrual_date <= today:
+        active_deposits = [
+            deposit
+            for deposit, starts_on in growth_deposits
+            if starts_on <= accrual_date
+        ]
+        amount_cents = len(active_deposits) * DAILY_GROWTH_CENTS_PER_DEPOSIT
+        if amount_cents:
+            ledger.credit(
+                wallet=wallet,
+                amount_cents=amount_cents,
+                kind="return",
+                description="Daily verified-deposit growth",
+                details={
+                    "credit_type": "daily_deposit_growth",
+                    "accrual_date": accrual_date.isoformat(),
+                    "deposit_count": len(active_deposits),
+                    "daily_rate_cents_per_deposit": DAILY_GROWTH_CENTS_PER_DEPOSIT,
+                    "deposit_ids": [str(deposit.id) for deposit in active_deposits],
+                },
+                idempotency_key=f"{prefix}{accrual_date.isoformat()}",
+                settled_at=datetime.combine(
+                    accrual_date, time(23, 59, 59), tzinfo=timezone.utc
+                ),
+            )
+            credited_days += 1
+            credited_cents += amount_cents
+        accrual_date += timedelta(days=1)
+
+    if credited_days:
+        db.session.commit()
+    return {"credited_days": credited_days, "credited_cents": credited_cents}
 
 
 def wallet_totals(user: User) -> dict[str, int]:

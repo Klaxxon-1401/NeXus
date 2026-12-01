@@ -25,11 +25,7 @@ def index():
     summary = portfolio_summary(user)
     referral = get_referral_overview(user)
     totals = wallet_totals(user)
-    payout_forecast = build_payout_forecast(
-        user=user,
-        own_capital_cents=summary["active_principal_cents"] + totals["available_cents"],
-        referral_members=referral.members,
-    )
+    payout_forecast = build_payout_forecast(user=user)
 
     recent_transactions = db.session.scalars(
         select(Transaction)
