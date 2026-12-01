@@ -85,7 +85,7 @@ class Config:
     DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "SigmaDemo!2026")
     DEPOSIT_MIN_CENTS = 2_500          # $25.00
     DEPOSIT_MAX_CENTS = 5_000_000      # $50,000.00
-    WITHDRAWAL_MIN_CENTS = 2_000       # $20.00
+    WITHDRAWAL_MIN_CENTS = 2_500       # $25.00
     WITHDRAWAL_MAX_CENTS = 5_000_000   # $50,000.00
 
     # Simulated treasury addresses. A real implementation would receive these
