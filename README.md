@@ -46,18 +46,22 @@ After seeding, sign in with:
 | Admin User | Administrator | `admin@sigma.demo` | `SigmaDemo!2026` |
 | Alex Morgan | Workspace owner | `alex@sigma.demo` | `SigmaDemo!2026` |
 | Maya Chen | Investor · direct invite | `maya@sigma.demo` | `SigmaDemo!2026` |
-| Priya Shah | Investor · second level | `priya@sigma.demo` | `SigmaDemo!2026` |
+| Jonas Reed | Investor · direct invite to Maya | `jonas@sigma.demo` | `SigmaDemo!2026` |
+| Priya Shah | Investor · second level from Maya | `priya@sigma.demo` | `SigmaDemo!2026` |
+| Leo Park | Investor · Level 3 from Maya | `leo@sigma.demo` | `SigmaDemo!2026` |
+| Noor Haddad | Investor · Level 4 from Maya | `noor@sigma.demo` | `SigmaDemo!2026` |
+| Elena Rossi | Investor · Level 5 from Maya | `elena@sigma.demo` | `SigmaDemo!2026` |
 
-All nine seeded users share the same demo password. The seeded workspace is
+All seven seeded customer accounts share the same demo password. The seeded workspace is
 **Meridian Circle** (`meridian-circle`). The referral chain is:
 
 ```
-Alex → Maya → Priya → Leo → Noor → Elena → Sam
-  └── Jonas (direct to Alex)
+Alex → Maya → Jonas → Priya → Leo → Noor → Elena
 ```
 
-Alex also has a pending deposit and a pending withdrawal so the demo-review UI
-is visible immediately. The demo password comes from `DEMO_PASSWORD` and can be
+This chain lets Alex and Maya each see five referral levels. Run
+`flask --app run.py reset-demo-members` to replace the seeded customer accounts
+and their activity while preserving the administrator account. The demo password comes from `DEMO_PASSWORD` and can be
 overridden before seeding.
 
 ## Quick start

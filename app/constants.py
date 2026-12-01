@@ -103,15 +103,12 @@ NETWORK_CHOICES = list(NETWORKS.items())
 # these credentials or seed data into a production database.
 DEMO_ACCOUNTS = (
     {"name": "Alex Morgan", "email": "alex@sigma.demo", "role": "Workspace owner"},
-    {"name": "Maya Chen", "email": "maya@sigma.demo", "role": "Investor · Level 1"},
-    {"name": "Priya Shah", "email": "priya@sigma.demo", "role": "Investor · Level 2"},
-    {"name": "Jonas Reed", "email": "jonas@sigma.demo", "role": "Invited by Alex"},
-    {"name": "Tessa Brooks", "email": "tessa@sigma.demo", "role": "Invited by Alex"},
-    {"name": "Malik Turner", "email": "malik@sigma.demo", "role": "Invited by Alex"},
-    {"name": "Hana Kim", "email": "hana@sigma.demo", "role": "Invited by Maya"},
-    {"name": "Ravi Patel", "email": "ravi@sigma.demo", "role": "Invited by Maya"},
-    {"name": "Sofia Alvarez", "email": "sofia@sigma.demo", "role": "Invited by Priya"},
-    {"name": "Ethan Cole", "email": "ethan@sigma.demo", "role": "Invited by Priya"},
+    {"name": "Maya Chen", "email": "maya@sigma.demo", "role": "Level 1 · invited by Alex"},
+    {"name": "Jonas Reed", "email": "jonas@sigma.demo", "role": "Level 1 · invited by Maya"},
+    {"name": "Priya Shah", "email": "priya@sigma.demo", "role": "Level 2 · invited by Jonas"},
+    {"name": "Leo Park", "email": "leo@sigma.demo", "role": "Level 3 · invited by Priya"},
+    {"name": "Noor Haddad", "email": "noor@sigma.demo", "role": "Level 4 · invited by Leo"},
+    {"name": "Elena Rossi", "email": "elena@sigma.demo", "role": "Level 5 · invited by Noor"},
     {"name": "Admin User", "email": "admin@sigma.demo", "role": "admin"},
 )
 

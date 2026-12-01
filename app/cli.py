@@ -13,6 +13,7 @@ from .seed import (
     create_demo_operations,
     ensure_demo_accounts,
     ensure_demo_operations,
+    reset_demo_members,
     seed_demo,
 )
 from .services.investments import credit_due_returns
@@ -70,6 +71,21 @@ def ensure_demo_command() -> None:
     )
 
 
+@click.command("reset-demo-members")
+@with_appcontext
+def reset_demo_members_command() -> None:
+    """Replace seeded demo members/activity while preserving the admin account."""
+    if current_app.config.get("ENV_NAME") == "production":
+        raise click.ClickException("Refusing to reset demo data in production.")
+    result = reset_demo_members()
+    click.echo(
+        "Demo members reset. Removed: "
+        f"{', '.join(result['removed']) or 'none'}; created: "
+        f"{', '.join(result['created']) or 'none'}; repaired: "
+        f"{', '.join(result['repaired']) or 'none'}."
+    )
+
+
 @click.command("seed-operations")
 @with_appcontext
 def seed_operations_command() -> None:
@@ -120,5 +136,6 @@ def register_cli(app) -> None:
     app.cli.add_command(init_db_command)
     app.cli.add_command(seed_demo_command)
     app.cli.add_command(ensure_demo_command)
+    app.cli.add_command(reset_demo_members_command)
     app.cli.add_command(seed_operations_command)
     app.cli.add_command(credit_returns_command)

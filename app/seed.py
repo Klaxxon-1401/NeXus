@@ -10,12 +10,13 @@ import uuid
 from datetime import datetime, time, timedelta, timezone
 
 from flask import current_app
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select
 
 from .extensions import db
 from .models import (
     Investment,
     Referral,
+    ReferralCommission,
     ReferralCommission,
     Tenant,
     Transaction,
@@ -38,18 +39,20 @@ DEMO_PEOPLE = (
     ("Admin User", "admin@sigma.demo", None, "admin"),
     ("Alex Morgan", "alex@sigma.demo", None, ""),
     ("Maya Chen", "maya@sigma.demo", "alex@sigma.demo", "meridian"),
-    ("Jonas Reed", "jonas@sigma.demo", "alex@sigma.demo", "foundation"),
-    ("Priya Shah", "priya@sigma.demo", "maya@sigma.demo", "meridian"),
+    ("Jonas Reed", "jonas@sigma.demo", "maya@sigma.demo", "foundation"),
+    ("Priya Shah", "priya@sigma.demo", "jonas@sigma.demo", "meridian"),
     ("Leo Park", "leo@sigma.demo", "priya@sigma.demo", "summit"),
     ("Noor Haddad", "noor@sigma.demo", "leo@sigma.demo", "foundation"),
     ("Elena Rossi", "elena@sigma.demo", "noor@sigma.demo", "meridian"),
-    ("Sam Okafor", "sam@sigma.demo", "elena@sigma.demo", "foundation"),
-    ("Tessa Brooks", "tessa@sigma.demo", "alex@sigma.demo", "foundation"),
-    ("Malik Turner", "malik@sigma.demo", "alex@sigma.demo", "meridian"),
-    ("Hana Kim", "hana@sigma.demo", "maya@sigma.demo", "foundation"),
-    ("Ravi Patel", "ravi@sigma.demo", "maya@sigma.demo", "meridian"),
-    ("Sofia Alvarez", "sofia@sigma.demo", "priya@sigma.demo", "foundation"),
-    ("Ethan Cole", "ethan@sigma.demo", "priya@sigma.demo", "meridian"),
+)
+
+# These are the complete set of legacy fixture identities that the explicit
+# reset command may remove. The administrator identity is deliberately omitted.
+LEGACY_DEMO_MEMBER_EMAILS = (
+    "alex@sigma.demo", "maya@sigma.demo", "jonas@sigma.demo", "priya@sigma.demo",
+    "leo@sigma.demo", "noor@sigma.demo", "elena@sigma.demo", "sam@sigma.demo",
+    "tessa@sigma.demo", "malik@sigma.demo", "hana@sigma.demo", "ravi@sigma.demo",
+    "sofia@sigma.demo", "ethan@sigma.demo",
 )
 
 # display email, plan, amount in whole dollars, start months ago, deposit dollars
@@ -65,34 +68,19 @@ DEMO_JOINED_MONTHS_AGO = {
     "leo@sigma.demo": 7,
     "noor@sigma.demo": 6,
     "elena@sigma.demo": 5,
-    "sam@sigma.demo": 4,
-    "tessa@sigma.demo": 3,
-    "malik@sigma.demo": 3,
-    "hana@sigma.demo": 2,
-    "ravi@sigma.demo": 2,
-    "sofia@sigma.demo": 1,
-    "ethan@sigma.demo": 1,
 }
 
 DEMO_POSITIONS = {
     "admin@sigma.demo": [],
     "alex@sigma.demo": [
-        ("meridian", 20_000, 4, 35_000),
-        ("foundation", 2_500, 2, 0),
+        ("meridian", 1_000, 4, 1_500),
     ],
-    "maya@sigma.demo": [("meridian", 12_000, 5, 16_000)],
-    "jonas@sigma.demo": [("foundation", 8_000, 2, 10_000)],
-    "priya@sigma.demo": [("meridian", 6_000, 3, 8_000)],
-    "leo@sigma.demo": [("summit", 5_000, 2, 7_000)],
-    "noor@sigma.demo": [("foundation", 4_000, 1, 6_000)],
-    "elena@sigma.demo": [("meridian", 3_000, 0, 4_000)],
-    "sam@sigma.demo": [("foundation", 1_500, 0, 2_000)],
-    "tessa@sigma.demo": [("foundation", 2_000, 0, 3_000)],
-    "malik@sigma.demo": [("meridian", 3_500, 0, 5_000)],
-    "hana@sigma.demo": [("foundation", 2_500, 0, 4_000)],
-    "ravi@sigma.demo": [("meridian", 4_000, 0, 6_000)],
-    "sofia@sigma.demo": [("foundation", 3_000, 0, 4_500)],
-    "ethan@sigma.demo": [("meridian", 5_000, 0, 7_000)],
+    "maya@sigma.demo": [("meridian", 1_000, 5, 1_500)],
+    "jonas@sigma.demo": [("foundation", 1_000, 2, 1_500)],
+    "priya@sigma.demo": [("meridian", 1_000, 3, 1_500)],
+    "leo@sigma.demo": [("summit", 5_000, 2, 6_000)],
+    "noor@sigma.demo": [("foundation", 1_000, 1, 1_500)],
+    "elena@sigma.demo": [("meridian", 1_000, 0, 1_500)],
 }
 
 
@@ -278,9 +266,9 @@ DEMO_SAMPLE_KEYS = {
 DEMO_PAID_WITHDRAWAL_SAMPLES = (
     ("alex@sigma.demo", (5_000, 2_500)),
     ("maya@sigma.demo", (5_000, 2_500)),
-    ("priya@sigma.demo", (5_000, 2_500)),
     ("jonas@sigma.demo", (5_000, 2_500)),
-    ("tessa@sigma.demo", (5_000, 2_500)),
+    ("priya@sigma.demo", (5_000, 2_500)),
+    ("leo@sigma.demo", (5_000, 2_500)),
 )
 
 
@@ -484,7 +472,7 @@ def create_demo_operations() -> dict[str, list[str]]:
 
 
 
-def ensure_demo_accounts() -> dict[str, list[str]]:
+def ensure_demo_accounts(*, preserve_admin: bool = False) -> dict[str, list[str]]:
     """Create or repair demo sign-in accounts on an existing database.
 
     ``seed_demo`` is a one-shot bootstrap: once the Meridian Circle tenant
@@ -513,6 +501,8 @@ def ensure_demo_accounts() -> dict[str, list[str]]:
 
     newly_created: list[str] = []
     for name, email, referred_by_email, seed_role in DEMO_PEOPLE:
+        if preserve_admin and email == "admin@sigma.demo":
+            continue
         user = db.session.scalar(select(User).where(User.email == email))
 
         if user is None:
@@ -616,6 +606,77 @@ def ensure_demo_accounts() -> dict[str, list[str]]:
             )
 
     return {"created": created, "repaired": repaired}
+
+
+def reset_demo_members() -> dict[str, list[str]]:
+    """Replace seeded customer fixtures and their activity, preserving admin.
+
+    Only the known demo fixture email addresses are eligible for deletion.
+    This is an explicit maintenance operation, never part of application boot.
+    """
+    if not current_app.config.get("DEMO_MODE"):
+        raise RuntimeError("Refusing to reset demo data outside DEMO_MODE.")
+    if current_app.config.get("ENV_NAME") == "production":
+        raise RuntimeError("Refusing to reset demo data in production.")
+
+    tenant = db.session.scalar(select(Tenant).where(Tenant.slug == "meridian-circle"))
+    if tenant is None:
+        seed_demo()
+        return {"removed": [], **ensure_demo_accounts(preserve_admin=True)}
+
+    members = list(
+        db.session.scalars(
+            select(User).where(
+                User.email.in_(LEGACY_DEMO_MEMBER_EMAILS),
+                User.email != "admin@sigma.demo",
+                User.role != "admin",
+            )
+        ).all()
+    )
+    member_ids = [member.id for member in members]
+    if member_ids:
+        transaction_ids = select(Transaction.id).where(
+            Transaction.user_id.in_(member_ids),
+        )
+        investment_ids = select(Investment.id).where(
+            Investment.user_id.in_(member_ids),
+        )
+        db.session.execute(
+            delete(ReferralCommission).where(
+                or_(
+                    ReferralCommission.beneficiary_id.in_(member_ids),
+                    ReferralCommission.source_user_id.in_(member_ids),
+                    ReferralCommission.investment_id.in_(investment_ids),
+                    ReferralCommission.transaction_id.in_(transaction_ids),
+                )
+            )
+        )
+        db.session.execute(
+            delete(Transaction).where(
+                Transaction.user_id.in_(member_ids),
+            )
+        )
+        db.session.execute(
+            delete(Investment).where(
+                Investment.user_id.in_(member_ids),
+            )
+        )
+        db.session.execute(
+            delete(Referral).where(
+                or_(
+                    Referral.referrer_id.in_(member_ids),
+                    Referral.referred_user_id.in_(member_ids),
+                ),
+            )
+        )
+        for member in members:
+            db.session.delete(member)
+        db.session.commit()
+
+    # Rebuild the seven-account chain and its example deposits/positions. This
+    # leaves the existing admin row, wallet, password, and transactions alone.
+    result = ensure_demo_accounts(preserve_admin=True)
+    return {"removed": [member.email for member in members], **result}
 
 
 def _backdate_transaction(transaction: Transaction, *, months_ago: int) -> None:
