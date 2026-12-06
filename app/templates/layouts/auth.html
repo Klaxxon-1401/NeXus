@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "components/ui.html" import icon, logo %}
 
-{% block body_class %}auth-page{% endblock %}
+{% block body_class %}auth-page{% if active_page == 'signup' %} auth-signup-page{% endif %}{% endblock %}
 
 {% block body %}
 <div class="auth-shell">
@@ -16,6 +16,7 @@
     </div>
   </main>
 
+  {% if active_page != 'signup' %}
   <aside class="auth-aside" aria-label="About Sigma">
     <div class="auth-aside-grid" aria-hidden="true"></div>
     <div class="auth-aside-body">
@@ -59,5 +60,6 @@
       </div>
     </div>
   </aside>
+  {% endif %}
 </div>
 {% endblock %}
