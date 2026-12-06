@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import uuid
 
-from flask import Blueprint, flash, g, redirect, render_template, url_for
-from ..extensions import limiter
+from flask import Blueprint, flash, g, make_response, redirect, render_template, url_for
+from sqlalchemy import select
+
+from ..constants import TIERS
+from ..extensions import db, limiter
 from ..forms import InvestmentForm
+from ..models import Investment
 from ..security import demo_only, login_required
 from ..services.errors import ServiceError
 from ..services.investments import (
@@ -51,6 +55,9 @@ def index():
 @login_required
 @limiter.limit("10 per minute", methods=["POST"])
 def invest():
+    if g.user.tier_code in TIERS:
+        flash("A new account opens automatically each time your deposit is verified.", "info")
+        return redirect(url_for("wallet.index"))
     form = InvestmentForm()
     if not form.validate_on_submit():
         first_error = next(
@@ -63,9 +70,8 @@ def invest():
     try:
         investment = create_investment(
             user=g.user,
-            # New accounts use one generic illustrative position profile.
-            # Legacy plan codes remain stored on existing demo records.
-            plan_code="meridian",
+            # The account's tier fixes its return terms for new positions.
+            plan_code=g.user.tier_code,
             amount_cents=form.amount.cents,
         )
     except ServiceError as exc:
@@ -96,3 +102,32 @@ def simulate_return(investment_id: uuid.UUID):
             "success",
         )
     return redirect(url_for("portfolio.index"))
+
+
+@portfolio_bp.post("/accounts/<uuid:investment_id>/notice-read")
+@login_required
+def dismiss_account_notice(investment_id: uuid.UUID):
+    account = db.session.scalar(
+        select(Investment).where(
+            Investment.id == investment_id,
+            Investment.user_id == g.user.id,
+            Investment.tenant_id == g.user.tenant_id,
+            Investment.source_deposit_id.is_not(None),
+        )
+    )
+    if account is not None:
+        account.notice_seen = True
+        db.session.commit()
+    return redirect(url_for("portfolio.index"))
+
+
+@portfolio_bp.get("/account-notice")
+@login_required
+def pending_account_notice():
+    if g.user.role == "admin" or g.account_notice is None:
+        return "", 204
+    response = make_response(
+        render_template("components/account_notice.html", account_notice=g.account_notice)
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response

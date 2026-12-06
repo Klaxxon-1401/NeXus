@@ -116,6 +116,39 @@
     }, 7000);
   });
 
+  /* ------------------------------------------ newly opened account notice */
+  var accountNoticePoll = $("[data-account-notice-poll]");
+  if (accountNoticePoll && !$(".account-created-overlay")) {
+    var pollingForAccount = false;
+    var checkForOpenedAccount = function () {
+      if (pollingForAccount || document.hidden) return;
+      pollingForAccount = true;
+      fetch(accountNoticePoll.getAttribute("data-url"), {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "text/html" },
+      })
+        .then(function (response) {
+          if (response.status === 204 || !response.ok) return "";
+          return response.text();
+        })
+        .then(function (markup) {
+          if (!markup || $(".account-created-overlay")) return;
+          var parsed = new DOMParser().parseFromString(markup, "text/html");
+          var modal = parsed.body.firstElementChild;
+          if (!modal || !modal.classList.contains("account-created-overlay")) return;
+          document.body.appendChild(modal);
+          var dialog = modal.querySelector('[role="dialog"]');
+          if (dialog) dialog.focus({ preventScroll: true });
+        })
+        .catch(function () {})
+        .finally(function () {
+          pollingForAccount = false;
+        });
+    };
+    window.setInterval(checkForOpenedAccount, 15000);
+  }
+
   /* -------------------------------------------------------- password field */
   $$("[data-password-toggle]").forEach(function (button) {
     button.addEventListener("click", function () {

@@ -13,7 +13,7 @@ from ..extensions import db
 from ..models import Transaction, User, Wallet, utcnow
 from ..constants import (
     DAILY_GROWTH_CENTS_PER_DEPOSIT,
-    DEPOSIT_BONUS_BPS,
+    TIERS,
     WITHDRAWAL_FEE_BPS,
 )
 from ..utils import basis_points, mask_wallet_address, utc_today
@@ -27,23 +27,30 @@ from .payments import (
     validate_source_address,
     validate_tx_hash,
 )
+from .referrals import pay_commissions_for_deposit
+from .investments import create_account_from_verified_deposit
 
 
 def _validate_amount(amount_cents: int, *, kind: str) -> None:
     if kind == "deposit":
         minimum = current_app.config["DEPOSIT_MIN_CENTS"]
-        maximum = current_app.config["DEPOSIT_MAX_CENTS"]
+        maximum = None
     else:
         minimum = current_app.config["WITHDRAWAL_MIN_CENTS"]
         maximum = current_app.config["WITHDRAWAL_MAX_CENTS"]
     if amount_cents < minimum:
         raise ServiceError(f"Minimum amount is ${minimum / 100:,.2f}.")
-    if amount_cents > maximum:
+    if maximum is not None and amount_cents > maximum:
         raise ServiceError(f"Maximum amount is ${maximum / 100:,.2f}.")
 
 
 def _user_wallet(user: User) -> Wallet:
     return ledger.get_wallet_for_update(user_id=user.id, tenant_id=user.tenant_id)
+
+
+def _spot_bonus_bps(user: User) -> int:
+    tier = TIERS.get(user.tier_code)
+    return tier.spot_bonus_bps if tier else 300
 
 
 def request_deposit(
@@ -61,6 +68,12 @@ def request_deposit(
     before confirming the request. Browser input cannot mint spendable funds.
     """
     _validate_amount(amount_cents, kind="deposit")
+    tier = TIERS.get(user.tier_code)
+    if tier and amount_cents < tier.minimum_deposit_usd_cents:
+        raise ServiceError(
+            f"Each deposit opens a new {tier.name} account. Minimum is "
+            f"${tier.minimum_deposit_usd_cents / 100:,.0f} (₹{tier.minimum_deposit_inr:,.0f})."
+        )
     network = validate_network(network)
     source_address = validate_source_address(source_address, network)
     tx_hash = validate_tx_hash(tx_hash)
@@ -144,21 +157,24 @@ def demo_confirm_deposit(*, user: User, transaction_id: uuid.UUID) -> Transactio
     }
     wallet.available_balance_cents += request.amount_cents
     request.balance_after_cents = wallet.available_balance_cents
-    bonus_cents = basis_points(request.amount_cents, DEPOSIT_BONUS_BPS)
+    bonus_bps = _spot_bonus_bps(user)
+    bonus_cents = basis_points(request.amount_cents, bonus_bps)
     if bonus_cents:
         ledger.credit(
             wallet=wallet,
             amount_cents=bonus_cents,
             kind="return",
-            description="1% verified deposit bonus",
+            description=f"{bonus_bps / 100:g}% spot bonus",
             details={
                 "credit_type": "deposit_bonus",
                 "deposit_id": str(request.id),
                 "deposit_reference": request.reference,
-                "rate_bps": DEPOSIT_BONUS_BPS,
+                "rate_bps": bonus_bps,
             },
             idempotency_key=f"deposit-bonus:{request.id}",
         )
+    create_account_from_verified_deposit(user=user, deposit=request, wallet=wallet)
+    pay_commissions_for_deposit(user, request)
     try:
         db.session.commit()
     except Exception:
@@ -196,21 +212,24 @@ def admin_confirm_deposit(*, transaction_id: uuid.UUID, admin_email: str) -> Tra
         "daily_growth_enabled": True,
         "daily_growth_starts_on": request.settled_at.date().isoformat(),
     }
-    bonus_cents = basis_points(request.amount_cents, DEPOSIT_BONUS_BPS)
+    bonus_bps = _spot_bonus_bps(request.user)
+    bonus_cents = basis_points(request.amount_cents, bonus_bps)
     if bonus_cents:
         ledger.credit(
             wallet=wallet,
             amount_cents=bonus_cents,
             kind="return",
-            description="1% verified deposit bonus",
+            description=f"{bonus_bps / 100:g}% spot bonus",
             details={
                 "credit_type": "deposit_bonus",
                 "deposit_id": str(request.id),
                 "deposit_reference": request.reference,
-                "rate_bps": DEPOSIT_BONUS_BPS,
+                "rate_bps": bonus_bps,
             },
             idempotency_key=f"deposit-bonus:{request.id}",
         )
+    create_account_from_verified_deposit(user=request.user, deposit=request, wallet=wallet)
+    pay_commissions_for_deposit(request.user, request)
     try:
         db.session.commit()
     except Exception:

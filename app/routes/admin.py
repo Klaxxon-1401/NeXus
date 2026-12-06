@@ -10,9 +10,9 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..constants import DEPOSIT_BONUS_BPS
+from ..constants import TIERS
 from ..forms import AdminUserForm
-from ..models import Transaction, User, Wallet
+from ..models import Investment, Transaction, User, Wallet
 from ..security import admin_required
 from ..services.errors import ServiceError
 from ..services.payout_forecast import build_payout_forecast
@@ -110,9 +110,11 @@ def approve_deposit(transaction_id: uuid.UUID):
     except ServiceError as exc:
         flash(exc.message, "error")
     else:
-        bonus_cents = basis_points(transaction.amount_cents, DEPOSIT_BONUS_BPS)
+        tier = TIERS.get(transaction.user.tier_code)
+        bonus_bps = tier.spot_bonus_bps if tier else 300
+        bonus_cents = basis_points(transaction.amount_cents, bonus_bps)
         flash(
-            f"Deposit {transaction.reference} (${transaction.amount_cents / 100:,.2f}) approved. A ${bonus_cents / 100:,.2f} 1% bonus was added to {transaction.user.full_name}’s wallet.",
+            f"Deposit {transaction.reference} approved. Account {str(transaction.investment_id).upper()} opened for {transaction.user.full_name}; a ${bonus_cents / 100:,.2f} spot bonus was added to their wallet.",
             "success",
         )
     return redirect(url_for("admin.dashboard", tenant_id=request.args.get("tenant_id")))
@@ -203,6 +205,7 @@ def users():
         user_id: {"paid": 0, "pending": 0}
         for user_id in user_ids
     }
+    account_counts = {user_id: 0 for user_id in user_ids}
     if user_ids:
         count_rows = db.session.execute(
             select(Transaction.user_id, Transaction.status, func.count(Transaction.id))
@@ -215,11 +218,21 @@ def users():
         ).all()
         for user_id, status, count in count_rows:
             withdrawal_counts[user_id]["paid" if status == "completed" else "pending"] = int(count)
+        for user_id, count in db.session.execute(
+            select(Investment.user_id, func.count(Investment.id))
+            .where(
+                Investment.user_id.in_(user_ids),
+                Investment.source_deposit_id.is_not(None),
+            )
+            .group_by(Investment.user_id)
+        ).all():
+            account_counts[user_id] = int(count)
 
     return render_template(
         "admin/users.html",
         users=users_with_wallets,
         withdrawal_counts=withdrawal_counts,
+        account_counts=account_counts,
         page=page,
         per_page=per_page,
         total=total,
@@ -271,6 +284,7 @@ def edit_user(user_id: uuid.UUID):
             user.full_name = form.full_name.data
             user.email = email
             user.role = form.role.data
+            user.tier_code = form.tier_code.data
             user.status = form.status.data
             user.referral_code = referral_code
             user.tenant.name = form.workspace_name.data
@@ -288,6 +302,13 @@ def edit_user(user_id: uuid.UUID):
     credit_due_deposit_growth(user=user)
     referral = get_referral_overview(user)
     payout_forecast = build_payout_forecast(user=user)
+    tier_accounts = list(db.session.scalars(
+        select(Investment).where(
+            Investment.user_id == user.id,
+            Investment.tenant_id == user.tenant_id,
+            Investment.source_deposit_id.is_not(None),
+        ).order_by(Investment.created_at.desc())
+    ).all())
     completed_withdrawals = list(db.session.scalars(
         select(Transaction).where(
             Transaction.user_id == user.id,
@@ -309,7 +330,7 @@ def edit_user(user_id: uuid.UUID):
     upcoming_payments = []
     for row in payout_forecast:
         for label, date_key, total_key in (
-            ("5th", "first_date", "first_total_cents"),
+            ("10th", "first_date", "first_total_cents"),
             ("20th", "second_date", "second_total_cents"),
         ):
             if row[date_key] is not None:
@@ -328,6 +349,7 @@ def edit_user(user_id: uuid.UUID):
         form=form,
         user=user,
         referral=referral,
+        tier_accounts=tier_accounts,
         completed_withdrawals=completed_withdrawals,
         pending_withdrawal_requests=pending_withdrawal_requests,
         upcoming_payments=upcoming_payments,

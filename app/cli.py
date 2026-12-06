@@ -7,6 +7,7 @@ from datetime import datetime
 import click
 from flask import current_app
 from flask.cli import with_appcontext
+from sqlalchemy import inspect
 
 from .extensions import db
 from .seed import (
@@ -29,6 +30,7 @@ def init_db_command(seed: bool) -> None:
     this command exists to keep the prototype easy to start.
     """
     db.create_all()
+    ensure_tier_columns()
     click.echo("Database tables are ready.")
     if seed:
         created = seed_demo()
@@ -130,6 +132,45 @@ def credit_returns_command(as_of: datetime | None) -> None:
         f"${result.credited_cents / 100:,.2f}, "
         f"matured {result.investments_matured} position(s)."
     )
+
+
+def ensure_tier_columns() -> None:
+    """Add tier and split-payout snapshot columns to existing demo databases."""
+    with db.engine.begin() as connection:
+        tables = set(inspect(connection).get_table_names())
+        if "users" in tables:
+            user_columns = {column["name"] for column in inspect(connection).get_columns("users")}
+            if "tier_code" not in user_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE users ADD COLUMN tier_code VARCHAR(16) NOT NULL DEFAULT 'tier1'"
+                )
+        if "investments" in tables:
+            investment_columns = {
+                column["name"] for column in inspect(connection).get_columns("investments")
+            }
+            if "source_deposit_id" not in investment_columns:
+                source_deposit_type = (
+                    "UUID" if connection.dialect.name == "postgresql" else "CHAR(32)"
+                )
+                connection.exec_driver_sql(
+                    f"ALTER TABLE investments ADD COLUMN source_deposit_id {source_deposit_type}"
+                )
+                connection.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_investments_source_deposit_id "
+                    "ON investments (source_deposit_id)"
+                )
+            if "notice_seen" not in investment_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE investments ADD COLUMN notice_seen BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+            if "monthly_return_base_cents" not in investment_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE investments ADD COLUMN monthly_return_base_cents BIGINT"
+                )
+            if "installments_credited" not in investment_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE investments ADD COLUMN installments_credited INTEGER NOT NULL DEFAULT 0"
+                )
 
 
 def register_cli(app) -> None:

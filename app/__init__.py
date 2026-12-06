@@ -17,6 +17,7 @@ from .constants import (
     NETWORKS,
     PLANS,
     REFERRAL_LEVELS,
+    TIERS,
     TRANSACTION_KIND_LABELS,
     TRANSACTION_STATUS_LABELS,
 )
@@ -27,6 +28,7 @@ from .utils import (
     format_date,
     format_datetime,
     format_money,
+    format_money_inr_from_usd_cents,
     format_percent_from_bps,
     mask_wallet_address,
 )
@@ -99,8 +101,31 @@ def _register_hooks(app: Flask) -> None:
     def accrue_deposit_growth():
         if g.get("user") is not None:
             from .services.wallet import credit_due_deposit_growth
+            from .services.investments import credit_due_returns
 
             credit_due_deposit_growth(user=g.user)
+            credit_due_returns(tenant_id=g.user.tenant_id, user_id=g.user.id)
+
+    @app.before_request
+    def load_unseen_account_notice():
+        g.account_notice = None
+        user = g.get("user")
+        if user is not None and user.role != "admin":
+            from sqlalchemy import select
+
+            from .models import Investment
+
+            g.account_notice = db.session.scalar(
+                select(Investment)
+                .where(
+                    Investment.tenant_id == user.tenant_id,
+                    Investment.user_id == user.id,
+                    Investment.source_deposit_id.is_not(None),
+                    Investment.notice_seen.is_(False),
+                )
+                .order_by(Investment.created_at.asc())
+                .limit(1)
+            )
 
     @app.after_request
     def security_headers(response):
@@ -109,6 +134,7 @@ def _register_hooks(app: Flask) -> None:
 
 def _register_template_helpers(app: Flask) -> None:
     app.jinja_env.filters["money"] = format_money
+    app.jinja_env.filters["money_inr"] = format_money_inr_from_usd_cents
     app.jinja_env.filters["date"] = format_date
     app.jinja_env.filters["datetime"] = format_datetime
     app.jinja_env.filters["percent_bps"] = format_percent_from_bps
@@ -119,8 +145,10 @@ def _register_template_helpers(app: Flask) -> None:
         return {
             "current_user": g.get("user"),
             "current_tenant": g.get("tenant"),
+            "account_notice": g.get("account_notice"),
             "wallet": g.get("wallet"),
             "plans": PLANS,
+            "tiers": TIERS,
             "referral_levels": REFERRAL_LEVELS,
             "networks": NETWORKS,
             "network_choices": NETWORK_CHOICES,

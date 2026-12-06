@@ -1,4 +1,4 @@
-"""Read-only, 25-month forecast of daily deposit growth at payout dates."""
+"""Read-only 25-month forecast of tier installments and daily growth."""
 
 from __future__ import annotations
 
@@ -8,17 +8,16 @@ from sqlalchemy import select
 
 from ..constants import DAILY_GROWTH_CENTS_PER_DEPOSIT, PAYOUT_RUN_DAYS
 from ..extensions import db
-from ..models import Transaction, User
+from ..models import Investment, Transaction, User
 from ..utils import add_months, utc_today
+from .investments import investment_schedule
 
 
 def build_payout_forecast(*, user: User, months: int = 25) -> list[dict]:
-    """Forecast daily wallet credits through the 5th and 20th payout dates.
+    """Forecast scheduled tier installments plus daily deposit credits.
 
-    The 1% deposit bonus is credited when a deposit is verified. This table
-    estimates the $0.30 daily credits the user's verified deposits will add to
-    their wallet between now and each payout date. It does not assume future
-    deposits or future affiliate investments.
+    It includes current investments only and makes no assumption about future
+    deposits or positions.
     """
     today = utc_today()
     deposits = db.session.scalars(
@@ -34,6 +33,21 @@ def build_payout_forecast(*, user: User, months: int = 25) -> list[dict]:
     )
     daily_credit_cents = deposit_count * DAILY_GROWTH_CENTS_PER_DEPOSIT
 
+    investments = db.session.scalars(
+        select(Investment).where(
+            Investment.tenant_id == user.tenant_id,
+            Investment.user_id == user.id,
+            Investment.status == "active",
+        )
+    ).all()
+    returns_by_date: dict[date, int] = {}
+    for investment in investments:
+        for item in investment_schedule(investment):
+            if item.due_on >= today:
+                returns_by_date[item.due_on] = (
+                    returns_by_date.get(item.due_on, 0) + item.amount_cents
+                )
+
     first_month = date(today.year, today.month, 1)
     last_projected_day = today
     projection: list[dict] = []
@@ -46,7 +60,12 @@ def build_payout_forecast(*, user: User, months: int = 25) -> list[dict]:
                 payout_values.append((None, 0))
                 continue
             days = (payment_date - last_projected_day).days
-            payout_values.append((payment_date, daily_credit_cents * days))
+            payout_values.append(
+                (
+                    payment_date,
+                    daily_credit_cents * days + returns_by_date.get(payment_date, 0),
+                )
+            )
             last_projected_day = payment_date
 
         first_date, first_amount = payout_values[0]

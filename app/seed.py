@@ -14,6 +14,7 @@ from sqlalchemy import delete, func, or_, select
 
 from .extensions import db
 from .models import (
+    DepositReferralCommission,
     Investment,
     Referral,
     ReferralCommission,
@@ -652,13 +653,23 @@ def reset_demo_members() -> dict[str, list[str]]:
             )
         )
         db.session.execute(
-            delete(Transaction).where(
-                Transaction.user_id.in_(member_ids),
+            delete(DepositReferralCommission).where(
+                or_(
+                    DepositReferralCommission.beneficiary_id.in_(member_ids),
+                    DepositReferralCommission.source_user_id.in_(member_ids),
+                    DepositReferralCommission.deposit_id.in_(transaction_ids),
+                    DepositReferralCommission.transaction_id.in_(transaction_ids),
+                )
             )
         )
         db.session.execute(
             delete(Investment).where(
                 Investment.user_id.in_(member_ids),
+            )
+        )
+        db.session.execute(
+            delete(Transaction).where(
+                Transaction.user_id.in_(member_ids),
             )
         )
         db.session.execute(

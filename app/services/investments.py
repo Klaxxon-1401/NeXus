@@ -5,15 +5,15 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Iterable
 
 from flask import current_app
 from sqlalchemy import func, select
 
-from ..constants import PLANS, Plan
+from ..constants import PLANS, TIERS, Plan
 from ..extensions import db
-from ..models import Investment, Transaction, User
+from ..models import Investment, Transaction, User, Wallet
 from ..utils import add_months, utc_today, utcnow
 from . import ledger
 from .errors import ServiceError
@@ -34,15 +34,55 @@ class ScheduleItem:
     due_on: date
     amount_cents: int
     paid: bool
+    installment_number: int = 1
+
+
+def _next_tier_payout(on_or_after: date) -> date:
+    """Return the next tier payout date on or after the supplied date."""
+    month_start = date(on_or_after.year, on_or_after.month, 1)
+    for offset in range(3):
+        month = add_months(month_start, offset)
+        for day in (10, 20):
+            payout = month.replace(day=day)
+            if payout >= on_or_after:
+                return payout
+    raise RuntimeError("Could not determine the next tier payout date.")
+
+
+def _tier_maturity_date(start_on: date, term_months: int) -> date:
+    payout = _next_tier_payout(start_on)
+    for _ in range(term_months * 2 - 1):
+        payout = _next_tier_payout(payout + timedelta(days=1))
+    return payout
 
 
 def investment_schedule(investment: Investment, *, include_paid: bool = False) -> list[ScheduleItem]:
-    """Return the contractual monthly schedule for an investment.
+    """Return the contractual schedule for an investment.
 
     ``months_credited`` is the ledger's materialised cursor. A schedule item is
     marked paid when its month index is below that cursor.
     """
     items: list[ScheduleItem] = []
+    if investment.plan_code in TIERS and investment.monthly_return_base_cents is not None:
+        monthly_cents = investment.monthly_return_cents
+        installment_amounts = (monthly_cents // 2, monthly_cents - monthly_cents // 2)
+        due_on = _next_tier_payout(investment.start_on)
+        for index in range(investment.term_months * 2):
+            paid = index < investment.installments_credited
+            if include_paid or not paid:
+                items.append(
+                    ScheduleItem(
+                        investment=investment,
+                        month_number=index // 2 + 1,
+                        due_on=due_on,
+                        amount_cents=installment_amounts[index % 2],
+                        paid=paid,
+                        installment_number=index % 2 + 1,
+                    )
+                )
+            due_on = _next_tier_payout(due_on + timedelta(days=1))
+        return items
+
     for index in range(investment.term_months):
         paid = index < investment.months_credited
         if not include_paid and paid:
@@ -128,10 +168,18 @@ def create_investment(*, user: User, plan_code: str, amount_cents: int) -> Inves
     The investment debit and all commissions are one database transaction.
     Either the position and every associated ledger entry exist, or none do.
     """
-    plan = _plan_for_code(plan_code)
-    if amount_cents < plan.min_cents:
+    tier = TIERS.get(plan_code)
+    plan = _plan_for_code(plan_code) if tier is None else None
+    minimum_cents = tier.minimum_deposit_usd_cents if tier else plan.min_cents
+    plan_name = tier.name if tier else plan.name
+    term_months = tier.term_months if tier else plan.term_months
+    if tier and amount_cents < minimum_cents:
         raise ServiceError(
-            f"{plan.name} requires at least ${plan.min_cents / 100:,.0f}."
+            f"{plan_name} accounts start at ${minimum_cents / 100:,.0f} (₹{tier.minimum_deposit_inr:,.0f})."
+        )
+    if not tier and amount_cents < minimum_cents:
+        raise ServiceError(
+            f"{plan_name} requires at least ${minimum_cents / 100:,.0f}."
         )
     if amount_cents > 5_000_000_00:  # $5m prototype guard rail
         raise ServiceError("Amount exceeds the prototype position limit.")
@@ -141,20 +189,33 @@ def create_investment(*, user: User, plan_code: str, amount_cents: int) -> Inves
         raise ServiceError("Add funds to your wallet before investing.")
 
     today = utc_today()
+    monthly_return_base_cents = tier.monthly_return_usd_cents if tier else None
+    monthly_rate_bps = (
+        (monthly_return_base_cents * 10_000 + tier.entry_amount_usd_cents // 2)
+        // tier.entry_amount_usd_cents
+        if tier
+        else plan.monthly_rate_bps
+    )
     investment = Investment(
         tenant_id=user.tenant_id,
         user_id=user.id,
-        plan_code=plan.code,
-        plan_name=plan.name,
+        plan_code=tier.code if tier else plan.code,
+        plan_name=plan_name,
         principal_cents=amount_cents,
-        monthly_rate_bps=plan.monthly_rate_bps,
-        term_months=plan.term_months,
+        monthly_rate_bps=monthly_rate_bps,
+        monthly_return_base_cents=monthly_return_base_cents,
+        term_months=term_months,
+        installments_credited=0,
         status="active",
         start_on=today,
-        matures_on=add_months(today, plan.term_months),
+        matures_on=(
+            _tier_maturity_date(today, term_months)
+            if tier
+            else add_months(today, term_months)
+        ),
         # First payout is one month after opening; each settlement advances
         # this cursor without drifting if a job runs late.
-        next_credit_on=add_months(today, 1),
+        next_credit_on=_next_tier_payout(today) if tier else add_months(today, 1),
     )
     db.session.add(investment)
     db.session.flush()
@@ -163,12 +224,18 @@ def create_investment(*, user: User, plan_code: str, amount_cents: int) -> Inves
         wallet=wallet,
         amount_cents=amount_cents,
         kind="investment",
-        description=f"{plan.name} allocation",
+        description=f"{plan_name} allocation",
         investment_id=investment.id,
-        details={"plan_code": plan.code, "term_months": plan.term_months},
+        details={
+            "plan_code": tier.code if tier else plan.code,
+            "term_months": term_months,
+        },
     )
 
-    pay_commissions_for_investment(user, investment)
+    # Current account tiers pay referral commissions when the source deposit
+    # is verified. Preserve position-triggered commissions for legacy plans.
+    if tier is None:
+        pay_commissions_for_investment(user, investment)
 
     try:
         db.session.commit()
@@ -178,23 +245,114 @@ def create_investment(*, user: User, plan_code: str, amount_cents: int) -> Inves
     return investment
 
 
+def create_account_from_verified_deposit(
+    *, user: User, deposit: Transaction, wallet: Wallet
+) -> Investment:
+    """Open one independently scheduled tier account for a verified deposit.
+
+    The caller owns the transaction and commits the deposit, spot bonus,
+    account funding, referral credits, and account notification atomically.
+    """
+    tier = TIERS.get(user.tier_code)
+    if tier is None:
+        raise ServiceError("Choose a valid account tier before depositing.")
+    amount_cents = deposit.amount_cents
+    if amount_cents < tier.minimum_deposit_usd_cents:
+        raise ServiceError(
+            f"A {tier.name} account needs at least ${tier.minimum_deposit_usd_cents / 100:,.0f} "
+            f"(₹{tier.minimum_deposit_inr:,.0f}) per deposit."
+        )
+    if deposit.investment_id is not None:
+        raise ServiceError("This deposit already has an account attached.")
+
+    today = utc_today()
+    monthly_return_base_cents = tier.monthly_return_usd_cents
+    monthly_rate_bps = (
+        monthly_return_base_cents * 10_000 + tier.entry_amount_usd_cents // 2
+    ) // tier.entry_amount_usd_cents
+    account = Investment(
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        source_deposit_id=deposit.id,
+        plan_code=tier.code,
+        plan_name=tier.name,
+        principal_cents=amount_cents,
+        monthly_rate_bps=monthly_rate_bps,
+        monthly_return_base_cents=monthly_return_base_cents,
+        term_months=tier.term_months,
+        months_credited=0,
+        installments_credited=0,
+        notice_seen=False,
+        status="active",
+        start_on=today,
+        matures_on=_tier_maturity_date(today, tier.term_months),
+        next_credit_on=_next_tier_payout(today),
+    )
+    db.session.add(account)
+    db.session.flush()
+
+    ledger.debit(
+        wallet=wallet,
+        amount_cents=amount_cents,
+        kind="investment",
+        description=f"Funded {tier.name} account from verified deposit",
+        investment_id=account.id,
+        details={
+            "account_id": str(account.id),
+            "source_deposit_id": str(deposit.id),
+            "tier_code": tier.code,
+            "term_months": tier.term_months,
+        },
+        idempotency_key=f"tier-account-funding:{deposit.id}",
+    )
+    deposit.investment_id = account.id
+    deposit.balance_after_cents = wallet.available_balance_cents
+    deposit.details = {
+        **deposit.details,
+        "account_id": str(account.id),
+        "account_tier": tier.code,
+        "account_opened_at": utcnow().isoformat(),
+        "first_payout_on": account.next_credit_on.isoformat(),
+        "monthly_return_cents": account.monthly_return_cents,
+    }
+    return account
+
+
 def _settle_one(investment: Investment) -> Transaction | None:
-    """Credit exactly one scheduled month. Caller owns the transaction."""
+    """Credit exactly one scheduled installment. Caller owns the transaction."""
     if investment.status != "active":
         return None
-    if investment.months_credited >= investment.term_months:
+    tier_schedule = (
+        investment.plan_code in TIERS
+        and investment.monthly_return_base_cents is not None
+    )
+    total_payments = investment.term_months * (2 if tier_schedule else 1)
+    payments_credited = (
+        investment.installments_credited if tier_schedule else investment.months_credited
+    )
+    if payments_credited >= total_payments:
         investment.status = "matured"
         return None
 
-    next_month_number = investment.months_credited + 1
-    idempotency_key = f"return:{investment.id}:{next_month_number}"
+    payment_number = payments_credited + 1
+    month_number = (payment_number + 1) // 2 if tier_schedule else payment_number
+    idempotency_key = (
+        f"return:{investment.id}:installment:{payment_number}"
+        if tier_schedule
+        else f"return:{investment.id}:{payment_number}"
+    )
     existing = ledger.find_by_idempotency_key(
         tenant_id=investment.tenant_id, key=idempotency_key
     )
     if existing is not None:
         raise ServiceError("This return period has already been settled.")
 
-    amount_cents = investment.monthly_return_cents
+    monthly_cents = investment.monthly_return_cents
+    amount_cents = (
+        (monthly_cents // 2 if payment_number % 2 else monthly_cents - monthly_cents // 2)
+        if tier_schedule
+        else monthly_cents
+    )
     if amount_cents <= 0:
         raise ServiceError("This investment's return amount is not positive.")
 
@@ -207,12 +365,14 @@ def _settle_one(investment: Investment) -> Transaction | None:
         amount_cents=amount_cents,
         kind="return",
         description=(
-            f"{investment.plan_name} return · month {next_month_number} "
+            f"{investment.plan_name} return · month {month_number} "
             f"of {investment.term_months}"
+            + (f" · installment {payment_number % 2 or 2}/2" if tier_schedule else "")
         ),
         investment_id=investment.id,
         details={
-            "month_number": next_month_number,
+            "month_number": month_number,
+            "installment_number": payment_number % 2 or 2,
             "scheduled_on": scheduled_on.isoformat(),
             "principal_cents": investment.principal_cents,
             "rate_bps": investment.monthly_rate_bps,
@@ -222,9 +382,18 @@ def _settle_one(investment: Investment) -> Transaction | None:
     )
     # Advance the materialised schedule cursor. Idempotency keys prevent a
     # retried job from paying the same month twice.
-    investment.months_credited += 1
-    investment.next_credit_on = add_months(investment.next_credit_on, 1)
-    if investment.months_credited >= investment.term_months:
+    if tier_schedule:
+        investment.installments_credited += 1
+        investment.months_credited = min(
+            investment.term_months, investment.installments_credited // 2
+        )
+        investment.next_credit_on = _next_tier_payout(
+            investment.next_credit_on + timedelta(days=1)
+        )
+    else:
+        investment.months_credited += 1
+        investment.next_credit_on = add_months(investment.next_credit_on, 1)
+    if payments_credited + 1 >= total_payments:
         investment.status = "matured"
     db.session.flush()
     return transaction

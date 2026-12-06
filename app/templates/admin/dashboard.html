@@ -10,7 +10,7 @@
     <div class="page-head-copy">
       <span class="eyebrow">{{ icon("shield", 16) }} Admin panel</span>
       <h1>Deposit and withdrawal requests</h1>
-      <p>Confirm deposits after they arrive. A 1% bonus and daily $0.30 per deposit start at verification. Withdrawals include a 1% service fee.</p>
+      <p>Confirm deposits after they arrive. Each user gets the spot bonus for their selected tier, plus daily wallet growth. Withdrawals include a 1% service fee.</p>
     </div>
     <div class="page-actions">
       <a class="button button-secondary" href="{{ url_for('admin.users') }}">{{ icon("users", 16) }} All users</a>
@@ -79,6 +79,7 @@
         </thead>
         <tbody>
           {% for tx in pending_deposits %}
+          {% set bonus_bps = tiers[tx.user.tier_code].spot_bonus_bps %}
           <tr>
             <td><span class="reference">{{ tx.reference }}</span></td>
             <td>
@@ -90,7 +91,7 @@
             </td>
             <td>
               <span class="amount positive">${{ "{:,.2f}".format(tx.amount_cents / 100) }}</span>
-              <br><small>1% bonus: ${{ "{:,.2f}".format((tx.amount_cents * 100 + 5000) // 10000 / 100) }} · then $0.30/day</small>
+              <br><small>{{ bonus_bps / 100 }}% spot bonus: ${{ "{:,.2f}".format((tx.amount_cents * bonus_bps + 5000) // 10000 / 100) }} · then $0.30/day</small>
             </td>
             <td><span class="network-badge">{{ tx.details.network|default("—")|title }}</span></td>
             <td>

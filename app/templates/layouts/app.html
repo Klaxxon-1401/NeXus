@@ -69,6 +69,7 @@
         <div class="user-card-copy">
           <strong>{{ current_user.full_name }}</strong>
           <span>{{ current_user.role|capitalize }} · {{ current_tenant.name }}</span>
+          <small class="member-id" title="Full unique member ID">ID {{ current_user.id|string|upper }}</small>
         </div>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -107,4 +108,8 @@
     </main>
   </div>
 </div>
+{% if account_notice %}
+  {% include "components/account_notice.html" %}
+{% endif %}
+<span hidden data-account-notice-poll data-url="{{ url_for('portfolio.pending_account_notice') }}"></span>
 {% endblock %}

@@ -83,8 +83,7 @@ class Config:
     # Destructive simulation endpoints are available only while this is true.
     DEMO_MODE = _env_bool("DEMO_MODE", True)
     DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "SigmaDemo!2026")
-    DEPOSIT_MIN_CENTS = 2_500          # $25.00
-    DEPOSIT_MAX_CENTS = 5_000_000      # $50,000.00
+    DEPOSIT_MIN_CENTS = 50_000         # $500.00; each verified deposit opens an account
     WITHDRAWAL_MIN_CENTS = 2_500       # $25.00
     WITHDRAWAL_MAX_CENTS = 5_000_000   # $50,000.00
 

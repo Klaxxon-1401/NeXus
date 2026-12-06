@@ -1,0 +1,19 @@
+<div class="account-created-overlay">
+  <section class="account-created-dialog" role="dialog" aria-modal="true" aria-labelledby="account-created-title" aria-describedby="account-created-copy" tabindex="-1">
+    <div class="account-created-mark" aria-hidden="true">Σ</div>
+    <span class="eyebrow"><span class="eyebrow-line"></span> Account opened</span>
+    <h2 id="account-created-title">Your new account is ready.</h2>
+    <p id="account-created-copy">Your verified deposit has been placed into a new {{ tiers[account_notice.plan_code].name }} account. Its scheduled returns will be added to your wallet on the 10th and 20th.</p>
+    <div class="account-created-details">
+      <div><span>Account ID</span><strong>{{ account_notice.id|string|upper }}</strong></div>
+      <div><span>Account amount</span><strong>{{ account_notice.principal_cents|money }} <small>{{ account_notice.principal_cents|money_inr }}</small></strong></div>
+      <div><span>Monthly return</span><strong>{{ account_notice.monthly_return_cents|money }} <small>{{ account_notice.monthly_return_cents|money_inr }}</small></strong></div>
+      <div><span>Next payout</span><strong>{{ account_notice.next_credit_on|date("%b %d, %Y") }}</strong></div>
+    </div>
+    <p class="account-created-footnote">Your member ID: <code>{{ current_user.id|string|upper }}</code></p>
+    <form method="post" action="{{ url_for('portfolio.dismiss_account_notice', investment_id=account_notice.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-primary button-full" type="submit">View my accounts</button>
+    </form>
+  </section>
+</div>

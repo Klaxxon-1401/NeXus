@@ -64,13 +64,11 @@ PLAN_CHOICES = [(plan.code, plan.name) for plan in PLANS.values()]
 # --------------------------------------------------------------------------
 # Deposit and withdrawal economics
 # --------------------------------------------------------------------------
-# A verified deposit gets a one-time wallet bonus, then $0.30 per deposit per
-# day. Withdrawals are requested as a net payout; the 1% fee is added to the
-# amount held from the wallet.
-DEPOSIT_BONUS_BPS = 100
+# Each account tier sets a spot bonus. Verified deposits also accrue $0.30 per
+# day. Withdrawals are requested as net payout; the 1% fee is added to the hold.
 DAILY_GROWTH_CENTS_PER_DEPOSIT = 30
 WITHDRAWAL_FEE_BPS = 100
-PAYOUT_RUN_DAYS = (5, 20)
+PAYOUT_RUN_DAYS = (10, 20)
 
 
 # Referral commission schedule
@@ -88,6 +86,65 @@ REFERRAL_LEVELS = tuple(
     }
     for index, rate in enumerate(REFERRAL_RATES_BPS)
 )
+
+
+# Account packages selected during registration. Monthly returns are quoted at
+# a $1,000 / ₹105,000 reference amount and scale with each account's deposit.
+# The minimum deposit is $500; USD/INR equivalents use the PDF's fixed rate.
+INR_PER_USD = 105
+
+
+@dataclass(frozen=True)
+class AccountTier:
+    code: str
+    name: str
+    entry_amount_usd_cents: int
+    entry_amount_inr: int
+    minimum_deposit_usd_cents: int
+    minimum_deposit_inr: int
+    spot_bonus_bps: int
+    monthly_return_inr: int
+    monthly_return_usd_cents: int
+    term_months: int
+    referral_rates_bps: tuple[int, ...]
+    description: str
+    payout_days: tuple[int, int] = (10, 20)
+
+
+TIERS: dict[str, AccountTier] = {
+    "tier1": AccountTier(
+        code="tier1",
+        name="Tier 1",
+        entry_amount_usd_cents=100_000,
+        entry_amount_inr=105_000,
+        minimum_deposit_usd_cents=50_000,
+        minimum_deposit_inr=52_500,
+        spot_bonus_bps=300,
+        monthly_return_inr=15_000,
+        monthly_return_usd_cents=14_286,
+        term_months=10,
+        referral_rates_bps=(200, 100, 50, 25, 25),
+        description="₹15,000 monthly for 10 months, split across the 10th and 20th.",
+    ),
+    "tier2": AccountTier(
+        code="tier2",
+        name="Tier 2",
+        entry_amount_usd_cents=100_000,
+        entry_amount_inr=105_000,
+        minimum_deposit_usd_cents=50_000,
+        minimum_deposit_inr=52_500,
+        spot_bonus_bps=500,
+        monthly_return_inr=10_000,
+        monthly_return_usd_cents=9_524,
+        term_months=20,
+        referral_rates_bps=(225, 175, 125, 75, 25),
+        description="₹10,000 monthly for 20 months, split across the 10th and 20th.",
+    ),
+}
+TIER_CHOICES = [(tier.code, tier.name) for tier in TIERS.values()]
+REFERRAL_RATES_BY_TIER = {
+    code: tier.referral_rates_bps for code, tier in TIERS.items()
+}
 
 
 # Payment networks used by the manual deposit/withdrawal flow.

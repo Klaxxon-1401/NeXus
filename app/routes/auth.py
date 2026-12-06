@@ -78,6 +78,7 @@ def signup():
                 password=form.password.data,
                 workspace_name=form.workspace_name.data,
                 referral_code=form.referral_code.data,
+                tier_code=form.tier_code.data,
                 user_agent=request.user_agent.string,
             )
         except ServiceError as exc:

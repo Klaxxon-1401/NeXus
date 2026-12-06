@@ -24,8 +24,11 @@
         <thead>
           <tr>
             <th>Name</th>
+            <th>Unique ID</th>
             <th>Email</th>
             <th>Role</th>
+            <th>Tier</th>
+            <th>Accounts</th>
             <th>Status</th>
             <th>Workspace</th>
             <th>Available balance</th>
@@ -45,10 +48,13 @@
               <br><code style="font-size: var(--text-xs); color: var(--faint);">{{ user.referral_code }}</code>
               {% endif %}
             </td>
+            <td><code class="member-id-admin">{{ user.id|string|upper }}</code></td>
             <td>{{ user.email }}</td>
             <td>
               <span class="role-badge role-{{ user.role }}">{{ user.role }}</span>
             </td>
+            <td>{{ tiers[user.tier_code].name }}</td>
+            <td>{{ account_counts.get(user.id, 0) }}</td>
             <td><span class="status-badge status-{{ user.status }}">{{ user.status }}</span></td>
             <td>
               <span class="tenant-badge">{{ user.tenant.name }}</span>

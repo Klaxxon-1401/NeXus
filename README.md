@@ -19,12 +19,17 @@ real money.
 - Multi-tenant data isolation by workspace.
 - Wallet deposit and withdrawal workflows with pending, completed, rejected,
   and refund states.
-- Verified deposits receive a 1% wallet bonus, then accrue $0.30 per deposit
-  per day. Withdrawals include a 1% service fee and payout runs are scheduled
-  for the 5th and 20th.
-- Three illustrative plans with monthly return schedules and maturity.
-- A scheduler entry point that catches up due monthly returns idempotently.
-- Five-level referral commissions: **2% / 1% / 0.5% / 0.25% / 0.25%**.
+- Two signup tiers with 3% / 5% deposit spot bonuses, twice-monthly returns,
+  and tier-specific five-level referral commissions paid when deposits are
+  verified. INR figures display with
+  USD equivalents using the plan sheet's ₹105/$ reference.
+- Every user has a stable UUID member ID and can own any number of accounts.
+  Each verified deposit opens one account with its own UUID, tier snapshot,
+  amount and payout schedule. Affiliate credits from that deposit go to the
+  referrer's wallet.
+- Verified deposits also accrue $0.30 per deposit per day. Withdrawals include
+  a 1% service fee; tier installments are scheduled on the 10th and 20th.
+- A scheduler entry point that settles due installments idempotently.
 - Immutable transaction ledger, referral commission audit table, and activity
   filters with pagination.
 - Security baseline: scrypt password hashing, signed HTTP-only sessions, CSRF,
@@ -63,6 +68,27 @@ This chain lets Alex and Maya each see five referral levels. Run
 `flask --app run.py reset-demo-members` to replace the seeded customer accounts
 and their activity while preserving the administrator account. The demo password comes from `DEMO_PASSWORD` and can be
 overridden before seeding.
+
+### Signup tiers
+
+| Tier | Entry amount | Spot bonus | Monthly return | Term | Referral levels |
+| --- | --- | --- | --- | --- | --- |
+| Tier 1 | $1,000 / ₹105,000 | 3% | ₹15,000 (about $142.86), split on the 10th and 20th | 10 months | 2% / 1% / 0.5% / 0.25% / 0.25% |
+| Tier 2 | $1,000 / ₹105,000 | 5% | ₹10,000 (about $95.24), split on the 10th and 20th | 20 months | 2.25% / 1.75% / 1.25% / 0.75% / 0.25% |
+
+USD equivalents use the plan sheet's fixed ₹105 per $1 reference. Accounts that
+existed before tiers were added are assigned Tier 1 by the database upgrade;
+admins can change a user's tier from their edit page for future deposits.
+
+The minimum for every new deposit is $500 / ₹52,500, with no configured
+maximum. The tier returns above are shown for a $1,000 / ₹105,000 reference
+amount and scale with the deposit. After an admin verifies receipt, the deposit amount is moved into a new account;
+the spot bonus and later daily credits remain in the user's wallet. Larger
+deposits open one larger account, with its monthly payout scaled from the
+$1,000 tier terms. Each verified deposit also creates a separate set of
+five-level affiliate credits. The account UUID links the deposit, schedule,
+admin record and user notification. An account opening modal appears on the
+user's next page load and is polled while they are signed in.
 
 ## Quick start
 
@@ -229,7 +255,10 @@ def basis_points(amount_cents: int, rate_bps: int) -> int:
 
 This avoids floating-point drift in ledgers and commission splits.
 
-### Plans
+### Legacy position plans
+
+New accounts use the Tier 1 or Tier 2 package selected at signup. The older
+plan snapshots remain readable for positions created before the tier update.
 
 | Plan | Minimum | Term | Monthly rate | Annualised display |
 | --- | --- | --- | --- | --- |
@@ -243,8 +272,8 @@ Monthly return:
 monthly_return_cents = basis_points(principal_cents, monthly_rate_bps)
 ```
 
-A $2,500 Meridian position credits **$31.25** per month for 12 months, then
-matures. Rates are illustrative; the annualised figure is a simple display
+A legacy $2,500 Meridian position credits **$31.25** per month for 12 months,
+then matures. Rates are illustrative; the annualised figure is a simple display
 multiple, not a compounding promise.
 
 ### Monthly settlement
@@ -272,7 +301,7 @@ Commissions are paid **once per new position**, at opening, on the investor's
 principal:
 
 ```
-commission_cents = basis_points(principal_cents, level_rate_bps)
+commission_cents = basis_points(verified_deposit_cents, level_rate_bps)
 ```
 
 | Level | Relationship | Rate | $10,000 position |
@@ -284,9 +313,14 @@ commission_cents = basis_points(principal_cents, level_rate_bps)
 | 5 | Fifth degree | 0.25% | $25.00 |
 | | **Total** | **4.00%** | **$400.00** |
 
-The platform funds commissions; the investor's principal is not reduced. The
-service walks `referrals` edges upward with cycle protection and a hard
-five-level cap. Each payout has a unique key
+The table shows Tier 1 rates. Tier 2 rates are 2.25% / 1.75% / 1.25% /
+0.75% / 0.25%; each recipient's selected tier sets their commission rate.
+For new tier accounts, commissions are based on the referred user's verified
+deposit amount and credited when an admin confirms receipt. Older position
+plans retain their original position-opening commission behavior.
+For new tier accounts, the platform funds commissions when an admin verifies a
+deposit; the depositor's balance is not reduced. The service walks `referrals`
+edges upward with cycle protection and a hard five-level cap. Each payout has a unique key
 `referral:<investment_id>:<level>:<beneficiary_id>` and an immutable
 `referral_commissions` row linked to its ledger transaction.
 

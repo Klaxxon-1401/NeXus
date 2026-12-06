@@ -6,9 +6,9 @@
 {% block app_content %}
 <div class="page-head">
   <div class="page-head-copy">
-    <span class="eyebrow"><span class="eyebrow-line"></span> Positions / {{ summary.active_count }} active</span>
-    <h1>Your positions,<br><em>all in one place.</em></h1>
-    <p>See your positions and upcoming payment estimates. You can also add a demo position.</p>
+    <span class="eyebrow"><span class="eyebrow-line"></span> Accounts / {{ summary.active_count }} active</span>
+    <h1>Your accounts,<br><em>all in one place.</em></h1>
+    <p>Each verified deposit opens a separate account with its own ID and payout schedule.</p>
   </div>
   <div class="page-actions">
     <a class="button button-secondary" href="{{ url_for('activity.index') }}">{{ icon("activity", 16) }} Activity</a>
@@ -44,8 +44,8 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <span class="panel-eyebrow">Your positions</span>
-          <h2>Position history</h2>
+          <span class="panel-eyebrow">Your accounts</span>
+          <h2>Account history</h2>
         </div>
         <span class="panel-count">{{ summary.investments|length }}</span>
       </div>
@@ -59,36 +59,38 @@
               <span class="position-mark position-mark-gold">Σ</span>
               <div>
                 <h3>Position</h3>
-              <span class="position-ref">ID {{ investment.id|string|upper|truncate(8, true, "") }} · {{ investment.term_months }} months</span>
+              <span class="position-ref">Account ID {{ investment.id|string|upper }} · {{ investment.term_months }} months</span>
               </div>
             </div>
             <span class="status-badge status-{{ 'active' if investment.status == 'active' else 'matured' }}"><span></span>{{ investment.status|capitalize }}</span>
           </div>
 
           <div class="position-metrics">
-            <div><span>Position amount</span><strong>{{ investment.principal_cents|money }}</strong></div>
-            <div><span>Demo rate</span><strong>{{ investment.monthly_rate_percent }}</strong></div>
-            <div><span>Monthly distribution</span><strong class="positive-text">+{{ investment.monthly_return_cents|money }}</strong></div>
+            <div><span>Account amount</span><strong>{{ investment.principal_cents|money }}</strong><small>{{ investment.principal_cents|money_inr }}</small></div>
+            <div><span>{{ "Account tier" if investment.plan_code in tiers else "Demo rate" }}</span><strong>{{ investment.plan_name if investment.plan_code in tiers else investment.monthly_rate_percent }}</strong></div>
+            <div><span>Monthly return</span><strong class="positive-text">+{{ investment.monthly_return_cents|money }}</strong><small>{{ investment.monthly_return_cents|money_inr }}</small></div>
             <div><span>Ends</span><strong>{{ investment.matures_on|date("%b %Y") }}</strong></div>
           </div>
 
+          {% set paid_count = investment.installments_credited if investment.plan_code in tiers else investment.months_credited %}
+          {% set payment_count = investment.term_months * 2 if investment.plan_code in tiers else investment.term_months %}
           <div class="position-progress">
             <div class="position-progress-head">
-              <span>{{ investment.months_credited }} of {{ investment.term_months }} payments added</span>
-              <span>{{ ((investment.months_credited / investment.term_months) * 100)|round|int }}%</span>
+              <span>{{ paid_count }} of {{ payment_count }} installments paid</span>
+              <span>{{ ((paid_count / payment_count) * 100)|round|int }}%</span>
             </div>
-            <progress max="{{ investment.term_months }}" value="{{ investment.months_credited }}">Payments added</progress>
+            <progress max="{{ payment_count }}" value="{{ paid_count }}">Payments added</progress>
           </div>
 
           {% if investment.status == "active" %}
           <div class="position-schedule">
-            <div class="position-schedule-head"><span>Upcoming payments</span><span>Demo rate · {{ investment.monthly_rate_percent }}</span></div>
+            <div class="position-schedule-head"><span>Upcoming payments</span><span>{% if investment.plan_code in tiers %}10th and 20th{% else %}Demo rate · {{ investment.monthly_rate_percent }}{% endif %}</span></div>
             {% for item in schedules[investment.id] %}
               <div class="position-schedule-row">
                 <span class="schedule-dot"></span>
                 <span>{{ item.due_on|date("%b %d, %Y") }}</span>
-                <span>Month {{ item.month_number }} / {{ investment.term_months }}</span>
-                <strong>+{{ item.amount_cents|money }}</strong>
+                <span>Month {{ item.month_number }} / {{ investment.term_months }}{% if investment.plan_code in tiers %} · installment {{ item.installment_number }} of 2{% endif %}</span>
+                <strong>+{{ item.amount_cents|money }} <small>{{ item.amount_cents|money_inr }}</small></strong>
               </div>
             {% else %}
               <p class="muted-copy">No more payments scheduled.</p>
@@ -107,61 +109,47 @@
           {% else %}
           <div class="position-complete">
             <span>{{ icon("check", 16) }}</span>
-            <p>All {{ investment.term_months }} payments are posted. Total demo credits: <strong>{{ (investment.monthly_return_cents * investment.months_credited)|money }}</strong>.</p>
+            <p>All {{ payment_count }} installments are posted. Total credits: <strong>{{ (investment.monthly_return_cents * investment.term_months)|money }}</strong>.</p>
           </div>
           {% endif %}
         </article>
         {% endfor %}
       </div>
       {% else %}
-        {{ empty_state("No positions yet", "Add demo cash, then open a position to view its illustrative distribution schedule and referral ledger entries.", "Add funds", url_for('wallet.index'), "layers") }}
+        {{ empty_state("No accounts yet", "Make a deposit. Once an admin verifies it, the deposit opens a separate account with its own payout schedule.", "Make a deposit", url_for('wallet.index'), "layers") }}
       {% endif %}
     </section>
   </div>
 
   <aside class="portfolio-rail">
+    {% if current_user.tier_code in tiers %}
     <section class="panel ticket-panel" id="invest-form">
       <div class="panel-head panel-head-tight">
         <div>
-          <span class="panel-eyebrow">New position</span>
-          <h2>Position details</h2>
+          <span class="panel-eyebrow">New account</span>
+          <h2>Opened from deposits</h2>
         </div>
         <span class="kpi-icon">{{ icon("layers", 17) }}</span>
       </div>
-      <div class="ticket-balance">
-          <span>Available balance</span>
-        <strong>{{ totals.available_cents|money }}</strong>
+      <div class="position-profile-note">
+        <span class="panel-eyebrow">{{ tiers[current_user.tier_code].name }}</span>
+        <strong>Minimum ${{ "{:,.0f}".format(tiers[current_user.tier_code].minimum_deposit_usd_cents / 100) }} / ₹{{ "{:,.0f}".format(tiers[current_user.tier_code].minimum_deposit_inr) }} per deposit · no maximum</strong>
+        <small>Every verified deposit creates its own account. Larger deposits use the same tier terms scaled to the account amount.</small>
       </div>
+      <a class="button button-primary button-full" href="{{ url_for('wallet.index') }}#deposit">{{ icon("plus", 15) }} Make a deposit</a>
+    </section>
+    {% else %}
+    <section class="panel ticket-panel" id="invest-form">
+      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Legacy position</span><h2>Position details</h2></div></div>
+      <div class="ticket-balance"><span>Available balance</span><strong>{{ totals.available_cents|money }}</strong></div>
       <form method="post" action="{{ url_for('portfolio.invest') }}" class="auth-form ticket-form" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="position-profile-note">
-          <span class="panel-eyebrow">Demo terms</span>
-          <strong>12 months · 1.25% sample rate</strong>
-          <small>This is the only demo position type.</small>
-        </div>
-        <div class="amount-field">
-          <label class="field-label" for="{{ form.amount.id }}">Amount (USD)</label>
-          <div class="amount-input-wrap">
-            <span>$</span>
-            {{ form.amount(class="field-input", placeholder="1,000.00", inputmode="decimal") }}
-            <button type="button" class="amount-max" data-fill-max="{{ totals.available_cents }}">Max</button>
-          </div>
-          {% for error in form.amount.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
-          <div class="quick-amounts" aria-label="Quick amounts">
-            <button type="button" data-amount="1000">$1k</button>
-            <button type="button" data-amount="5000">$5k</button>
-            <button type="button" data-amount="10000">$10k</button>
-          </div>
-        </div>
+        <div class="amount-field"><label class="field-label" for="{{ form.amount.id }}">Amount (USD)</label><div class="amount-input-wrap"><span>$</span>{{ form.amount(class="field-input", placeholder="1,000.00", inputmode="decimal") }}</div>{% for error in form.amount.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}</div>
         {{ field(form.acknowledge) }}
         <button class="button button-primary button-full" type="submit">{{ icon("plus", 15) }} Open position</button>
       </form>
-      {% if totals.available_cents == 0 %}
-      <p class="ticket-note">{{ icon("info", 14) }} Your balance is empty. <a href="{{ url_for('wallet.index') }}">Add demo funds</a> before opening a position.</p>
-      {% else %}
-          <p class="ticket-note">{{ icon("info", 14) }} Opening a demo position can add invite credits to your demo balance.</p>
-      {% endif %}
     </section>
+    {% endif %}
 
     <section class="rail-note">
       <span>{{ icon("info", 16) }}</span>

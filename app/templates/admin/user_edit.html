@@ -37,6 +37,11 @@
         {% for error in form.role.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
       </div>
       <div class="field">
+        {{ form.tier_code.label(class="field-label") }}
+        {{ form.tier_code(class="field-input") }}
+        {% for error in form.tier_code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
         {{ form.status.label(class="field-label") }}
         {{ form.status(class="field-input") }}
         {% for error in form.status.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
@@ -71,7 +76,7 @@
         <span class="panel-eyebrow">Payout tracking</span>
         <h2 id="admin-user-payouts-title">{{ user.full_name }}’s payouts</h2>
       </div>
-      <span class="chip">5th and 20th</span>
+      <span class="chip">{{ tiers.get(user.tier_code).name }} · 10th and 20th</span>
     </div>
     <div class="stats-grid">
       <div class="stat-card"><span class="stat-label">Completed withdrawals</span><strong class="stat-value">{{ completed_withdrawals|length }}</strong></div>
@@ -81,10 +86,30 @@
     </div>
     <p class="payout-forecast-note">
       Completed withdrawals have been marked paid. Pending withdrawal requests still need review and payment.
-      Each verified deposit gets a 1% bonus immediately and adds $0.30 to this user’s wallet each day.
-      The forecast groups those daily credits through the 5th and 20th. Affiliate commissions are credited when an affiliate invests, at these rates:
+      {{ tiers[user.tier_code].name }} pays {{ "${:,.2f}".format(tiers[user.tier_code].monthly_return_usd_cents / 100) }} / ₹{{ "{:,.0f}".format(tiers[user.tier_code].monthly_return_inr) }} per month for {{ tiers[user.tier_code].term_months }} months, split on the 10th and 20th. Verified deposits receive a {{ tiers[user.tier_code].spot_bonus_bps / 100 }}% spot bonus and add $0.30 per day.
+      Affiliate commissions are credited when an affiliate's deposit is verified, at this user's tier rates:
       {% for level in referral.by_level %}L{{ level.level }} {{ level.rate_percent }}{% if not loop.last %} · {% endif %}{% endfor %}.
     </p>
+
+    <div class="admin-payout-table-section">
+      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Member ID</span><h3>{{ user.id|string|upper }}</h3></div><span class="panel-count">{{ tier_accounts|length }} accounts</span></div>
+      {% if tier_accounts %}
+      <div class="table-wrap payout-forecast-table-wrap">
+        <table class="data-table payout-forecast-table">
+          <thead><tr><th>Account ID</th><th>Deposit</th><th>Tier</th><th>Amount</th><th>Monthly return</th><th>Next payout</th><th>Status</th></tr></thead>
+          <tbody>{% for account in tier_accounts %}<tr>
+            <td><code class="member-id-admin">{{ account.id|string|upper }}</code></td>
+            <td>{{ account.source_deposit.reference }}</td>
+            <td>{{ tiers[account.plan_code].name }}</td>
+            <td class="cell-amount">{{ account.principal_cents|money }}</td>
+            <td class="cell-amount">{{ account.monthly_return_cents|money }} / {{ account.monthly_return_cents|money_inr }}</td>
+            <td class="cell-date">{% if account.status == "active" %}{{ account.next_credit_on|date("%b %d, %Y") }}{% else %}Complete{% endif %}</td>
+            <td>{{ account.status|capitalize }}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}<p class="admin-payout-empty">No verified-deposit accounts yet.</p>{% endif %}
+    </div>
 
     <div class="admin-payout-table-section">
       <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Paid</span><h3>Completed withdrawals</h3></div><span class="panel-count">{{ completed_withdrawals|length }}</span></div>
@@ -134,18 +159,18 @@
     </div>
 
     <div class="admin-payout-table-section">
-      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Next 25 months</span><h3>Upcoming wallet growth</h3></div><span class="panel-count">{{ upcoming_payments|length }}</span></div>
+      <div class="panel-head panel-head-tight"><div><span class="panel-eyebrow">Next 25 months</span><h3>Upcoming tier payouts</h3></div><span class="panel-count">{{ upcoming_payments|length }}</span></div>
       {% if upcoming_payments %}
       <div class="table-wrap payout-forecast-table-wrap">
         <table class="data-table payout-forecast-table">
-          <thead><tr><th>Wallet credit date</th><th>Verified deposits</th><th>Daily growth rate</th><th>Estimated credits before date</th><th>Status</th></tr></thead>
+          <thead><tr><th>Payout date</th><th>Verified deposits</th><th>Daily growth rate</th><th>Estimated installment and growth</th><th>Status</th></tr></thead>
           <tbody>
             {% for payment in upcoming_payments %}
             <tr>
               <td class="cell-date">{{ payment.date|date("%b %d, %Y") }} · {{ payment.run }}</td>
               <td class="cell-amount">{{ payment.deposit_count }}</td>
               <td class="cell-amount">{{ payment.daily_credit_cents|money }} / day</td>
-              <td class="cell-amount"><strong class="amount positive">{{ payment.total_cents|money }}</strong></td>
+              <td class="cell-amount"><strong class="amount positive">{{ payment.total_cents|money }}</strong><br><small>{{ payment.total_cents|money_inr }}</small></td>
               <td><span class="chip">Estimate</span></td>
             </tr>
             {% endfor %}
@@ -155,7 +180,7 @@
       {% else %}<p class="admin-payout-empty">No future payout runs.</p>{% endif %}
     </div>
     <p class="payout-forecast-disclaimer">
-      Daily credits are applied to the wallet when the account is next opened. The forecast assumes no new deposits and does not estimate future affiliate investments or mark external withdrawals as paid.
+      Daily credits and scheduled account payouts are applied when the user next opens the site. The forecast assumes no new deposits or future affiliate activity; pending withdrawals still require review.
     </p>
   </section>
 </div>

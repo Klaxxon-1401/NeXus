@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Iterable, Sequence
 
-_CURRENCY_RE = re.compile(r"^\d{1,9}(?:\.\d{1,2})?$")
+_CURRENCY_RE = re.compile(r"^\d{1,16}(?:\.\d{1,2})?$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _REFERRAL_RE = re.compile(r"^[A-Z0-9]{4,16}$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -92,6 +92,14 @@ def format_money(cents: int | None, *, with_sign: bool = False) -> str:
     sign = "-" if cents < 0 else ("+" if with_sign and cents > 0 else "")
     absolute = abs(int(cents))
     return f"{sign}${absolute // 100:,}.{absolute % 100:02d}"
+
+
+def format_money_inr_from_usd_cents(cents: int | None) -> str:
+    """Show the fixed plan-sheet equivalent at ₹105 per USD."""
+    if cents is None:
+        return "—"
+    rupees = (int(cents) * 105 + 50) // 100
+    return f"₹{rupees:,}"
 
 
 def format_percent_from_bps(bps: int) -> str:

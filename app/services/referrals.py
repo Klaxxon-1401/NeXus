@@ -9,10 +9,11 @@ from datetime import datetime
 
 from sqlalchemy import func, select
 
-from ..constants import REFERRAL_RATES_BPS
+from ..constants import REFERRAL_RATES_BPS, REFERRAL_RATES_BY_TIER
 from ..extensions import db
 from ..models import (
     Investment,
+    DepositReferralCommission,
     Referral,
     ReferralCommission,
     Transaction,
@@ -98,7 +99,10 @@ def pay_commissions_for_investment(investor: User, investment: Investment) -> li
     records: list[ReferralCommission] = []
 
     for level, beneficiary in upline_chain(investor):
-        rate_bps = REFERRAL_RATES_BPS[level - 1]
+        beneficiary_rates = REFERRAL_RATES_BY_TIER.get(
+            beneficiary.tier_code, REFERRAL_RATES_BPS
+        )
+        rate_bps = beneficiary_rates[level - 1]
         amount_cents = basis_points(investment.principal_cents, rate_bps)
         if amount_cents <= 0:
             continue
@@ -140,6 +144,51 @@ def pay_commissions_for_investment(investor: User, investment: Investment) -> li
         db.session.add(commission)
         records.append(commission)
 
+    return records
+
+
+def pay_commissions_for_deposit(investor: User, deposit: Transaction) -> list[DepositReferralCommission]:
+    """Pay each upline from a verified deposit, using each recipient's tier."""
+    records: list[DepositReferralCommission] = []
+    for level, beneficiary in upline_chain(investor):
+        rates = REFERRAL_RATES_BY_TIER.get(beneficiary.tier_code, REFERRAL_RATES_BPS)
+        rate_bps = rates[level - 1]
+        amount_cents = basis_points(deposit.amount_cents, rate_bps)
+        if amount_cents <= 0:
+            continue
+
+        idempotency_key = f"deposit-referral:{deposit.id}:{level}:{beneficiary.id}"
+        existing = ledger.find_by_idempotency_key(tenant_id=investor.tenant_id, key=idempotency_key)
+        if existing is not None:
+            continue
+
+        wallet = ledger.get_wallet_for_update(user_id=beneficiary.id, tenant_id=investor.tenant_id)
+        transaction = ledger.credit(
+            wallet=wallet,
+            amount_cents=amount_cents,
+            kind="referral",
+            description=f"Level {level} commission from {investor.private_name}'s verified deposit",
+            details={
+                "level": level,
+                "rate_bps": rate_bps,
+                "source_user_id": str(investor.id),
+                "source_deposit_id": str(deposit.id),
+                "deposit_amount_cents": deposit.amount_cents,
+            },
+            idempotency_key=idempotency_key,
+        )
+        record = DepositReferralCommission(
+            tenant_id=investor.tenant_id,
+            beneficiary_id=beneficiary.id,
+            source_user_id=investor.id,
+            deposit_id=deposit.id,
+            transaction_id=transaction.id,
+            level=level,
+            rate_bps=rate_bps,
+            amount_cents=amount_cents,
+        )
+        db.session.add(record)
+        records.append(record)
     return records
 
 
@@ -209,7 +258,21 @@ def get_referral_overview(user: User, *, max_levels: int = 5) -> ReferralOvervie
             )
             .group_by(ReferralCommission.source_user_id)
         ).all()
-        earned_by_source = {row[0]: int(row[1]) for row in commission_rows}
+        deposit_commission_rows = db.session.execute(
+            select(
+                DepositReferralCommission.source_user_id,
+                func.coalesce(func.sum(DepositReferralCommission.amount_cents), 0),
+            )
+            .where(
+                DepositReferralCommission.tenant_id == user.tenant_id,
+                DepositReferralCommission.beneficiary_id == user.id,
+                DepositReferralCommission.source_user_id.in_(member_ids),
+            )
+            .group_by(DepositReferralCommission.source_user_id)
+        ).all()
+        earned_by_source = defaultdict(int)
+        for source_id, cents in [*commission_rows, *deposit_commission_rows]:
+            earned_by_source[source_id] += int(cents)
 
     members: list[NetworkMember] = []
     for member_id, level, joined_at in discovered:
@@ -238,17 +301,31 @@ def get_referral_overview(user: User, *, max_levels: int = 5) -> ReferralOvervie
         )
         .group_by(ReferralCommission.level)
     ).all()
-    earnings_by_level = {int(row[0]): int(row[1]) for row in earnings_rows}
+    deposit_earnings_rows = db.session.execute(
+        select(
+            DepositReferralCommission.level,
+            func.coalesce(func.sum(DepositReferralCommission.amount_cents), 0),
+        )
+        .where(
+            DepositReferralCommission.tenant_id == user.tenant_id,
+            DepositReferralCommission.beneficiary_id == user.id,
+        )
+        .group_by(DepositReferralCommission.level)
+    ).all()
+    earnings_by_level: dict[int, int] = defaultdict(int)
+    for level, cents in [*earnings_rows, *deposit_earnings_rows]:
+        earnings_by_level[int(level)] += int(cents)
     count_by_level = {
         level: sum(1 for member in members if member.level == level)
         for level in range(1, max_levels + 1)
     }
 
+    user_rates = REFERRAL_RATES_BY_TIER.get(user.tier_code, REFERRAL_RATES_BPS)
     by_level = [
         {
             "level": level,
-            "rate_bps": REFERRAL_RATES_BPS[level - 1],
-            "rate_percent": f"{REFERRAL_RATES_BPS[level - 1] / 100:.2f}%",
+            "rate_bps": user_rates[level - 1],
+            "rate_percent": f"{user_rates[level - 1] / 100:.2f}%",
             "members": count_by_level[level],
             "earnings_cents": earnings_by_level.get(level, 0),
         }
@@ -279,10 +356,16 @@ def get_referral_overview(user: User, *, max_levels: int = 5) -> ReferralOvervie
 
 
 def total_referral_earnings(user: User) -> int:
-    total = db.session.scalar(
+    investment_total = db.session.scalar(
         select(func.coalesce(func.sum(ReferralCommission.amount_cents), 0)).where(
             ReferralCommission.tenant_id == user.tenant_id,
             ReferralCommission.beneficiary_id == user.id,
         )
     )
-    return int(total or 0)
+    deposit_total = db.session.scalar(
+        select(func.coalesce(func.sum(DepositReferralCommission.amount_cents), 0)).where(
+            DepositReferralCommission.tenant_id == user.tenant_id,
+            DepositReferralCommission.beneficiary_id == user.id,
+        )
+    )
+    return int(investment_total or 0) + int(deposit_total or 0)

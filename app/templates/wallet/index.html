@@ -5,11 +5,12 @@
 {% block title %}Wallet · Sigma Investments{% endblock %}
 
 {% block app_content %}
+{% set account_tier = tiers[current_user.tier_code] %}
 <div class="page-head">
   <div class="page-head-copy">
     <span class="eyebrow"><span class="eyebrow-line"></span> Wallet / USD</span>
     <h1>Your balance,<br><em>made clear.</em></h1>
-    <p>Verified deposits get a 1% wallet bonus and add $0.30 each day. A 1% fee is added to each withdrawal.</p>
+    <p>Each verified deposit opens a new {{ account_tier.name }} account. It earns a {{ account_tier.spot_bonus_bps / 100 }}% spot bonus, then follows its own payout schedule. Withdrawals include a 1% fee.</p>
   </div>
   <div class="page-actions">
     <a class="button button-secondary" href="#deposit">{{ icon("download", 16) }} Deposit</a>
@@ -21,7 +22,7 @@
   <div class="mini-stat mini-stat-lead">
     <span>Available balance</span>
     <strong>{{ totals.available_cents|money }}</strong>
-    <small>Ready to invest or withdraw</small>
+    <small>{{ totals.available_cents|money_inr }} · ready to invest or withdraw</small>
   </div>
   <div class="mini-stat">
     <span>Reserved</span>
@@ -30,8 +31,8 @@
   </div>
   <div class="mini-stat">
     <span>Lifetime deposits</span>
-    <strong>{{ totals.lifetime_deposits_cents|money }}</strong>
-    <small>Confirmed credits only</small>
+      <strong>{{ totals.lifetime_deposits_cents|money }}</strong>
+    <small>Verified deposits · each opens an account</small>
   </div>
   <div class="mini-stat">
     <span>Lifetime withdrawals</span>
@@ -48,7 +49,7 @@
           <span class="panel-eyebrow">Add funds</span>
           <h2>Deposit funds</h2>
         </div>
-        <span class="chip">{{ icon("download", 13) }} 1% bonus after verification</span>
+        <span class="chip">{{ icon("download", 13) }} {{ account_tier.spot_bonus_bps / 100 }}% spot bonus</span>
       </div>
 
       <div class="flow-note">
@@ -58,7 +59,7 @@
         <span class="flow-line" aria-hidden="true"></span>
         <span class="flow-step"><i>03</i> Admin checks the transfer</span>
       </div>
-      <p class="panel-note">After verification, 1% of the deposit is added to your wallet immediately. Each verified deposit then adds $0.30 per day.</p>
+      <p class="panel-note">After verification, the deposit amount funds a new account and the {{ account_tier.spot_bonus_bps / 100 }}% spot bonus is added to your wallet. Each deposit also adds $0.30 per day. Account payouts go to your wallet on the 10th and 20th. Minimum per deposit: ${{ "{:,.0f}".format(account_tier.minimum_deposit_usd_cents / 100) }} / ₹{{ "{:,.0f}".format(account_tier.minimum_deposit_inr) }}. No maximum.</p>
 
       <form class="auth-form deposit-form" method="post" action="{{ url_for('wallet.deposit') }}" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -67,11 +68,12 @@
             <label class="field-label" for="{{ deposit_form.amount.id }}">Amount (USD)</label>
             <div class="amount-input-wrap">
               <span>$</span>
-              {{ deposit_form.amount(class="field-input", placeholder="1,000.00", inputmode="decimal", data_amount_input="deposit") }}
+              {{ deposit_form.amount(class="field-input", placeholder="500.00", inputmode="decimal", data_amount_input="deposit") }}
             </div>
             {% for error in deposit_form.amount.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+            <p class="field-hint">Minimum deposit: $500.00. No maximum deposit.</p>
             <div class="quick-amounts" aria-label="Quick deposit amounts">
-              <button type="button" data-amount="250" data-amount-target="deposit">$250</button>
+              <button type="button" data-amount="500" data-amount-target="deposit">$500</button>
               <button type="button" data-amount="1000" data-amount-target="deposit">$1k</button>
               <button type="button" data-amount="5000" data-amount-target="deposit">$5k</button>
             </div>
@@ -179,7 +181,7 @@
         </article>
         {% endfor %}
       </div>
-      <p class="panel-note">{{ icon("info", 14) }} An admin checks transfers outside this site. Confirmed deposits are added to your demo balance. Withdrawals are marked complete after they’re sent; rejected requests return the held amount.</p>
+      <p class="panel-note">{{ icon("info", 14) }} An admin checks transfers outside this site. Each confirmed deposit funds a new account, and its spot bonus goes to your wallet. Withdrawals are marked complete after they’re sent; rejected requests return the held amount.</p>
     </section>
     {% endif %}
   </div>
@@ -217,8 +219,8 @@
         </div>
       </div>
       <dl class="limit-list">
-        <div><dt>Minimum deposit</dt><dd>$25.00</dd></div>
-        <div><dt>Maximum deposit</dt><dd>$50,000.00</dd></div>
+        <div><dt>Minimum deposit</dt><dd>$500.00</dd></div>
+        <div><dt>Maximum deposit</dt><dd>None</dd></div>
         <div><dt>Minimum withdrawal</dt><dd>$20.00</dd></div>
         <div><dt>Maximum withdrawal</dt><dd>$50,000.00</dd></div>
       </dl>

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     ForeignKey,
@@ -15,12 +16,14 @@ from sqlalchemy import (
     Integer,
     String,
     Uuid,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:  # pragma: no cover
+    from .transaction import Transaction
     from .user import User
 
 
@@ -63,12 +66,25 @@ class Investment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=False,
         index=True,
     )
+    source_deposit_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("transactions.id", ondelete="RESTRICT"),
+        nullable=True,
+        unique=True,
+    )
+    notice_seen: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     plan_code: Mapped[str] = mapped_column(String(32), nullable=False)
     plan_name: Mapped[str] = mapped_column(String(48), nullable=False)
     principal_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
     monthly_rate_bps: Mapped[int] = mapped_column(Integer, nullable=False)
+    monthly_return_base_cents: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     term_months: Mapped[int] = mapped_column(Integer, nullable=False)
     months_credited: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    installments_credited: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
     start_on: Mapped[date] = mapped_column(Date, nullable=False)
     matures_on: Mapped[date] = mapped_column(Date, nullable=False)
@@ -77,11 +93,20 @@ class Investment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     next_credit_on: Mapped[date] = mapped_column(Date, nullable=False)
 
     user: Mapped["User"] = relationship()
+    source_deposit: Mapped["Transaction | None"] = relationship(
+        foreign_keys=[source_deposit_id]
+    )
 
     @property
     def monthly_return_cents(self) -> int:
         # Rounded half-up to the nearest cent. Using integer cents avoids
         # floating point drift across many small monthly postings.
+        if self.monthly_return_base_cents is not None:
+            base_principal_cents = 100_000
+            return (
+                self.principal_cents * self.monthly_return_base_cents
+                + base_principal_cents // 2
+            ) // base_principal_cents
         return (self.principal_cents * self.monthly_rate_bps + 5_000) // 10_000
 
     @property

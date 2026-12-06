@@ -46,6 +46,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     referral_code: Mapped[str] = mapped_column(
         String(16), unique=True, nullable=False, default=generate_referral_code
     )
+    tier_code: Mapped[str] = mapped_column(
+        String(16), default="tier1", server_default="tier1", nullable=False
+    )
     last_login_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

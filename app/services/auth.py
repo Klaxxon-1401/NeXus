@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from ..extensions import db
+from ..constants import TIERS
 from ..models import Referral, Tenant, User, Wallet
 from ..models.user import generate_referral_code
 from ..utils import (
@@ -87,6 +88,7 @@ def register_user(
     password: str,
     workspace_name: str,
     referral_code: str,
+    tier_code: str = "tier1",
     user_agent: str | None = None,
 ) -> RegistrationResult:
     """Create a user, an isolated workspace or invited membership, and a wallet.
@@ -100,6 +102,8 @@ def register_user(
         raise ServiceError("Enter a valid email address.")
     _validate_password(password)
     name = _normalize_name(full_name)
+    if tier_code not in TIERS:
+        raise ServiceError("Choose one of the available account tiers.")
 
     if db.session.scalar(select(User.id).where(User.email == normalized_email)):
         raise ServiceError("An account with that email already exists.")
@@ -133,6 +137,7 @@ def register_user(
         email=normalized_email,
         full_name=name,
         role="investor" if joined else "owner",
+        tier_code=tier_code,
         referral_code=_unique_referral_code(),
     )
     user.set_password(password)
