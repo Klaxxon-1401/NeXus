@@ -10,7 +10,7 @@ from flask import current_app
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Transaction, User, Wallet, utcnow
+from ..models import Investment, Transaction, User, Wallet, utcnow
 from ..constants import (
     DAILY_GROWTH_CENTS_PER_DEPOSIT,
     TIERS,
@@ -37,7 +37,7 @@ def _validate_amount(amount_cents: int, *, kind: str) -> None:
         maximum = None
     else:
         minimum = current_app.config["WITHDRAWAL_MIN_CENTS"]
-        maximum = current_app.config["WITHDRAWAL_MAX_CENTS"]
+        maximum = None
     if amount_cents < minimum:
         raise ServiceError(f"Minimum amount is ${minimum / 100:,.2f}.")
     if maximum is not None and amount_cents > maximum:
@@ -262,27 +262,75 @@ def admin_reject_deposit(*, transaction_id: uuid.UUID, admin_email: str) -> Tran
     return request
 
 
-def request_withdrawal(
-    *,
-    user: User,
-    amount_cents: int,
-    network: str,
-    destination_address: str,
-    idempotency_key: str | None = None,
-) -> Transaction:
-    """Reserve net payout plus the 1% service fee for review and payment."""
+def withdrawal_sources(user: User):
+    accounts = db.session.scalars(select(Investment).where(
+        Investment.user_id == user.id, Investment.tenant_id == user.tenant_id,
+        Investment.source_deposit_id.is_not(None),
+    ).order_by(Investment.created_at)).all()
+    sources = {}
+    by_deposit = {}
+    for account in accounts:
+        row = {"id": str(account.id), "daily": 0, "available": 0,
+               "required": (account.principal_cents * 75 + 999) // 1000}
+        sources[str(account.id)] = row
+        by_deposit[str(account.source_deposit_id)] = row
+
+    affiliate = 0
+    entries = db.session.scalars(select(Transaction).where(
+        Transaction.user_id == user.id, Transaction.tenant_id == user.tenant_id,
+        Transaction.kind.in_(("return", "referral", "withdrawal")),
+        Transaction.status.in_(("pending", "completed")),
+    ))
+    for tx in entries:
+        details = tx.details or {}
+        if tx.kind == "withdrawal":
+            affiliate -= details.get("affiliate_debit_cents", 0)
+            row = sources.get(str(tx.investment_id))
+            if row:
+                row["available"] -= details.get("account_debit_cents", 0)
+        elif tx.status == "completed" and tx.kind == "referral":
+            affiliate += tx.amount_cents
+        elif details.get("credit_type") == "daily_deposit_growth":
+            for key in details["deposit_ids"]:
+                if key in by_deposit:
+                    rate = details["daily_rate_cents_per_deposit"]
+                    by_deposit[key]["daily"] += rate
+                    by_deposit[key]["available"] += rate
+        else:
+            row = by_deposit.get(details.get("deposit_id")) or sources.get(str(tx.investment_id))
+            if row:
+                row["available"] += tx.amount_cents
+    return sources, affiliate
+
+
+def request_withdrawal(*, user: User, amount_cents: int, network: str,
+                       destination_address: str, account_id: str, include_affiliate: bool = False):
+    if utc_today().day not in (10, 25):
+        raise ServiceError("Demo withdrawals open on the 10th and 25th (UTC).")
+    _user_wallet(user)
+    sources, affiliate = withdrawal_sources(user)
+    row = sources.get(account_id)
+    if not row or row["daily"] < row["required"]:
+        raise ServiceError("This deposit account needs 7.5% in daily credits before withdrawal.")
+    debit = amount_cents + basis_points(amount_cents, WITHDRAWAL_FEE_BPS)
+    account_share = min(debit, max(0, row["available"]))
+    affiliate_share = debit - account_share
+    if affiliate_share > (affiliate if include_affiliate else 0):
+        raise ServiceError("The selected earnings cannot cover this amount and its fee.")
+    return _reserve_withdrawal(user=user, amount_cents=amount_cents, network=network,
+        destination_address=destination_address, account_id=uuid.UUID(account_id),
+        allocation={"account_debit_cents": account_share, "affiliate_debit_cents": affiliate_share})
+
+
+def _reserve_withdrawal(*, user: User, amount_cents: int, network: str,
+                        destination_address: str, idempotency_key: str | None = None,
+                        account_id=None, allocation=None):
     _validate_amount(amount_cents, kind="withdrawal")
     fee_cents = basis_points(amount_cents, WITHDRAWAL_FEE_BPS)
     debit_cents = amount_cents + fee_cents
-    if debit_cents > current_app.config["WITHDRAWAL_MAX_CENTS"]:
-        raise ServiceError("The requested payout plus service fee exceeds the withdrawal limit.")
     network = validate_network(network)
     destination_address = validate_destination_address(destination_address, network)
-
     wallet = _user_wallet(user)
-    if wallet.available_balance_cents < debit_cents:
-        raise ServiceError("Your available balance is too low for this withdrawal.")
-
     request = ledger.reserve_pending_withdrawal(
         wallet=wallet,
         amount_cents=debit_cents,
@@ -290,6 +338,7 @@ def request_withdrawal(
         details={
             "network": network,
             "destination_address": destination_address,
+            **(allocation or {}),
             "requested_net_cents": amount_cents,
             "service_fee_cents": fee_cents,
             "service_fee_bps": WITHDRAWAL_FEE_BPS,
@@ -297,6 +346,7 @@ def request_withdrawal(
             "provider": "manual-demo",
         },
     )
+    request.investment_id = account_id
     request.idempotency_key = idempotency_key
     try:
         db.session.commit()

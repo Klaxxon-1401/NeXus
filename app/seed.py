@@ -32,7 +32,7 @@ from .services.wallet import (
     admin_confirm_withdrawal,
     demo_confirm_deposit,
     request_deposit,
-    request_withdrawal,
+    _reserve_withdrawal as reserve_sample_withdrawal,
 )
 from .utils import add_months, utc_today
 
@@ -237,7 +237,7 @@ def seed_demo() -> bool:
     pending_deposit.created_at = datetime.now(timezone.utc) - timedelta(hours=3)
     db.session.commit()
 
-    request_withdrawal(
+    reserve_sample_withdrawal(
         user=alex,
         amount_cents=1_200_00,
         network="ethereum",
@@ -299,7 +299,7 @@ def _create_demo_deposit(user: User, *, idempotency_key: str) -> Transaction:
 
 
 def _create_demo_withdrawal(user: User, *, idempotency_key: str) -> Transaction:
-    transaction = request_withdrawal(
+    transaction = reserve_sample_withdrawal(
         user=user,
         amount_cents=1_200_00,
         network="ethereum",
@@ -345,7 +345,7 @@ def _ensure_demo_paid_withdrawals() -> list[str]:
             created_sample = transaction is None
             if transaction is None:
                 try:
-                    transaction = request_withdrawal(
+                    transaction = reserve_sample_withdrawal(
                         user=user,
                         amount_cents=amount_cents,
                         network="ethereum",

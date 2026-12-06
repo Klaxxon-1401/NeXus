@@ -6,7 +6,7 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from sqlalchemy import select
 
 from ..extensions import db, limiter
-from ..constants import WITHDRAWAL_FEE_BPS
+from ..utils import utc_today
 from ..forms import DepositForm, WithdrawalForm
 from ..models import Transaction, User
 from ..security import login_required
@@ -15,6 +15,7 @@ from ..services.wallet import (
     request_deposit,
     request_withdrawal,
     wallet_totals,
+    withdrawal_sources,
 )
 
 wallet_bp = Blueprint("wallet", __name__, url_prefix="/wallet")
@@ -29,13 +30,13 @@ def _wallet_context(
     pending_withdrawals = _query_transactions(g.user, kind="withdrawal")
     recent = _query_transactions(g.user, kind=None, pending=False)
     totals = wallet_totals(g.user)
-    withdrawal_max_net_cents = min(
-        totals["available_cents"] * 10_000 // (10_000 + WITHDRAWAL_FEE_BPS),
-        current_app.config["WITHDRAWAL_MAX_CENTS"] * 10_000 // (10_000 + WITHDRAWAL_FEE_BPS),
-    )
+    accounts, affiliate = withdrawal_sources(g.user)
     return {
         "totals": totals,
-        "withdrawal_max_net_cents": withdrawal_max_net_cents,
+        "withdrawal_accounts": accounts.values(),
+        "has_eligible_account": any(a["daily"] >= a["required"] for a in accounts.values()),
+        "affiliate_available": min(affiliate, totals["available_cents"]),
+        "withdrawal_open": utc_today().day in (10, 25),
         "deposit_form": deposit_form or DepositForm(),
         "withdrawal_form": withdrawal_form or WithdrawalForm(),
         "deposit_addresses": current_app.config["DEPOSIT_ADDRESSES"],
@@ -111,12 +112,14 @@ def withdraw():
                 amount_cents=form.amount.cents,
                 network=form.network.data,
                 destination_address=form.destination_address.data,
+                account_id=form.account_id.data,
+                include_affiliate=form.include_affiliate.data,
             )
         except ServiceError as exc:
             flash(exc.message, "error")
         else:
             flash(
-                f"Withdrawal requested. A 1% fee is included in the wallet hold; the admin will send ${form.amount.cents / 100:,.2f} after review.",
+                f"Withdrawal requested. A 1% fee is included in the wallet hold; the simulated payout is ${form.amount.cents / 100:,.2f} after review.",
                 "success",
             )
             return redirect(url_for("wallet.index"))

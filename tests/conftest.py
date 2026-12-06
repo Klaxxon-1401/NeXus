@@ -24,7 +24,8 @@ def app():
         db.create_all()
         yield application
         db.session.remove()
-        db.drop_all()
+        # Each test owns its in-memory SQLite database. Closing it releases all tables.
+        db.engine.dispose()
 
 
 @pytest.fixture()

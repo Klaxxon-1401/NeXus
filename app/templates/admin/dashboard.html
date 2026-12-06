@@ -149,7 +149,7 @@
             <th>Workspace</th>
             <th>Net to send</th>
             <th>Fee</th>
-            <th>Total reserved</th>
+            <th>Reserved demo funds</th>
             <th>Network</th>
             <th>Destination</th>
             <th>Created</th>
@@ -169,7 +169,12 @@
             </td>
             <td><span class="amount negative">${{ "{:,.2f}".format(tx.details.get("requested_net_cents", tx.amount_cents) / 100) }}</span></td>
             <td>${{ "{:,.2f}".format(tx.details.get("service_fee_cents", 0) / 100) }}</td>
-            <td>${{ "{:,.2f}".format(tx.amount_cents / 100) }}</td>
+            <td>{{ tx.amount_cents|money }}
+              {% if tx.investment_id and "account_debit_cents" in tx.details %}
+              <br><small>Account {{ (tx.investment_id|string)[:8] }} · {{ tx.details.account_debit_cents|money }}</small>
+              <br><small>Affiliate commissions · {{ tx.details.affiliate_debit_cents|money }}</small>
+              {% endif %}
+            </td>
             <td><span class="network-badge">{{ tx.details.network|default("—")|title }}</span></td>
             <td>
               <code style="font-size: var(--text-xs); color: var(--muted);">{{ tx.details.destination_address|default("—") }}</code>
@@ -183,11 +188,11 @@
                     type="text"
                     name="external_transaction_id"
                     class="external-tx-input"
-                    placeholder="External TX ID for net payout"
+                    placeholder="Demo payout reference"
                     required
                     aria-label="External transaction ID"
                   >
-                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Confirm net sent</button>
+                  <button class="button button-primary button-sm" type="submit">{{ icon("check", 14) }} Approve demo payout</button>
                 </form>
                 <form method="post" action="{{ url_for('admin.reject_withdrawal', transaction_id=tx.id, tenant_id=selected_tenant_id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

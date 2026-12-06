@@ -18,7 +18,7 @@ from wtforms import (
 )
 from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, ValidationError
 
-from .constants import NETWORK_CHOICES, TIER_CHOICES, WITHDRAWAL_FEE_BPS
+from .constants import NETWORK_CHOICES, TIER_CHOICES
 from .services.payments import validate_wallet_address
 from .services.errors import ServiceError
 from .utils import is_valid_referral_code, normalize_referral_code, parse_money_to_cents
@@ -208,6 +208,8 @@ class DepositForm(FlaskForm):
 
 
 class WithdrawalForm(FlaskForm):
+    account_id = StringField("Deposit account", validators=[DataRequired()])
+    include_affiliate = BooleanField("Include available affiliate commissions")
     amount = StringField(
         "Amount",
         filters=[_strip],
@@ -230,14 +232,8 @@ class WithdrawalForm(FlaskForm):
     submit = SubmitField("Request withdrawal")
 
     def validate_amount(self, field) -> None:
-        max_net_cents = (
-            current_app.config["WITHDRAWAL_MAX_CENTS"]
-            * 10_000
-            // (10_000 + WITHDRAWAL_FEE_BPS)
-        )
         _money_range(
             minimum=current_app.config["WITHDRAWAL_MIN_CENTS"],
-            maximum=max_net_cents,
         )(self, field)
 
     def validate_destination_address(self, field) -> None:
