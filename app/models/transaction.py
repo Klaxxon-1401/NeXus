@@ -93,7 +93,9 @@ class Transaction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     user: Mapped["User"] = relationship()
-    investment: Mapped["Investment | None"] = relationship()
+    investment: Mapped["Investment | None"] = relationship(
+        foreign_keys=[investment_id]
+    )
 
     @property
     def signed_amount_cents(self) -> int:
